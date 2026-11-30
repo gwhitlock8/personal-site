@@ -5,6 +5,7 @@ import type { Document } from "@langchain/core/documents";
 import { loadKnowledge, coreProfile } from "./knowledge";
 import { BM25Retriever } from "./retriever";
 import { kimi } from "./model";
+import { tracing } from "./tracing";
 import { chatPrompt, fitPrompt, personaGuidance, type Persona } from "./prompts";
 
 export type ChatTurn = { role: "user" | "assistant"; content: string };
@@ -49,15 +50,20 @@ export async function runChat(opts: { history: ChatTurn[]; question: string; per
 
   const chain = chatPrompt.pipe(kimi()).pipe(new StringOutputParser());
 
-  const stream = await chain.stream({
-    persona: personaGuidance[opts.persona ?? "none"],
-    profile: await coreProfile(),
-    context: formatDocs(docs),
-    history: opts.history.map((m) => (m.role === "user" ? new HumanMessage(m.content) : new AIMessage(m.content))),
-    question: opts.question,
-  });
+  const trace = tracing();
+  const stream = await chain.stream(
+    {
+      persona: personaGuidance[opts.persona ?? "none"],
+      profile: await coreProfile(),
+      context: formatDocs(docs),
+      history: opts.history.map((m) => (m.role === "user" ? new HumanMessage(m.content) : new AIMessage(m.content))),
+      question: opts.question,
+    },
+    { callbacks: trace.callbacks, runName: "public-chat" },
+  );
 
-  return { stream, sources: toSources(docs) };
+  // Call flush once the stream has been fully read.
+  return { stream, sources: toSources(docs), flush: trace.flush };
 }
 
 // ---- Job description fit check: structured output ----
@@ -90,10 +96,16 @@ export async function runFit(jd: string, extra?: string): Promise<{ fit: Fit; so
     strict: true,
   });
 
-  const fit = await fitPrompt.pipe(model).invoke({
-    profile: await coreProfile(),
-    context: extra ? `${formatDocs(docs)}\n\n## Experience bank\n${extra}` : formatDocs(docs),
-    jd,
-  });
+  // Only the public check is traced. A call with `extra` comes from the admin tools.
+  const trace = extra ? { callbacks: [], flush: async () => {} } : tracing();
+  const fit = await fitPrompt.pipe(model).invoke(
+    {
+      profile: await coreProfile(),
+      context: extra ? `${formatDocs(docs)}\n\n## Experience bank\n${extra}` : formatDocs(docs),
+      jd,
+    },
+    { callbacks: trace.callbacks, runName: "fit-check" },
+  );
+  await trace.flush();
   return { fit, sources: toSources(ranked.slice(0, 6)) };
 }

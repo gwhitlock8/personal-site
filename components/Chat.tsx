@@ -239,7 +239,7 @@ export default function Chat() {
           </div>
         )}
         <p className="mt-2 px-1 text-[12px] leading-snug text-slate">
-          AI can make mistakes. Chats are saved so Gavin can improve the assistant, so don't share sensitive information.
+          AI can make mistakes. Chats are saved and traced so Gavin can improve the assistant, so don't share sensitive information.
         </p>
       </form>
     </div>
