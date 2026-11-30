@@ -14,3 +14,6 @@ next-env.d.ts
 .circle-preview.png
 /Claude outputs/
 .superpowers/
+# Added by Braintrust Wizard
+.env.braintrust
+.braintrust.json
