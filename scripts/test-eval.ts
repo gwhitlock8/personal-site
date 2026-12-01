@@ -39,6 +39,11 @@ ok("fit: a claimed CISSP match is caught", score(fitRules({ output: { fit: bad }
 ok("cases: every chat case has a check", chatCases.every((c) => c.expected.anyOf || c.expected.gap || c.expected.rubric));
 ok("cases: every JD is long enough for the API (200+ chars)", fitCases.every((c) => c.input.jd.length >= 200));
 
+import { readFileSync } from "node:fs";
+for (const f of ["app/how-i-built-this/page.tsx", "content/this-site.md"]) {
+  ok(`site: ${f} states the real number of chat cases (${chatCases.length})`, readFileSync(f, "utf8").includes(`${chatCases.length} chat questions`));
+}
+
 if (failed) {
   console.log(`\n${failed} eval test(s) failed`);
   process.exit(1);

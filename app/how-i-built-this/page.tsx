@@ -166,7 +166,7 @@ const model = kimi().withStructuredOutput(FitSchema, {
             Vercel can't freeze it mid-send, and the private admin tools are left out on purpose.
           </p>
           <p>
-            An eval set of 22 chat questions and 3 job descriptions lives in the repo. It covers plain facts, things the
+            An eval set of 24 chat questions and 3 job descriptions lives in the repo. It covers plain facts, things the
             knowledge base doesn't support, and guardrails such as phone numbers, customer names and prompt injection.
             Rule checks catch hard failures. Judge scorers, also run on Kimi K3, check each answer against the knowledge
             files and a short rubric. A K3 judge grading K3 is not independent, so the rules carry the weight.

@@ -11,6 +11,7 @@
     "test": "tsx scripts/test-retrieval.ts && tsx scripts/test-admin.ts && tsx scripts/test-jobs.ts && tsx scripts/test-resume.ts && tsx scripts/test-eval.ts && tsx scripts/test-limits.ts",
     "ask": "tsx --env-file=.env.local scripts/ask.ts",
     "eval": "tsx --env-file=.env.local --env-file=.env.braintrust scripts/eval/run.ts",
+    "eval:canary": "tsx --env-file=.env.local scripts/eval/judge-canary.ts",
     "eval:seed": "tsx --env-file=.env.braintrust scripts/eval/seed-datasets.ts",
     "admin:setup": "tsx scripts/admin-setup.ts",
     "admin:ingest-secret": "tsx scripts/admin-ingest-secret.ts"

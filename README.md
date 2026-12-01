@@ -69,6 +69,7 @@ Set `BRAINTRUST_API_KEY` (and `BRAINTRUST_PROJECT_ID` if the project isn't named
 npm run eval          # chat + fit check evals, logged as Braintrust experiments
 npm run eval -- chat  # chat only
 npm run eval:seed     # upload the cases as Braintrust datasets
+npm run eval:canary   # check the judges fail deliberately wrong answers
 ```
 
 The evals call the real model, so a run costs a few cents. They need `MOONSHOT_API_KEY` in `.env.local` and `BRAINTRUST_API_KEY` in `.env.braintrust`.
