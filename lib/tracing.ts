@@ -19,8 +19,19 @@ function getLogger() {
   return logger;
 }
 
-export function tracing(): { callbacks: never[]; flush: () => Promise<void> } {
-  const l = getLogger();
+/**
+ * "logs"  (default) sends traces to the project's production logs.
+ * "span"  nests them inside the span that is already open, which is what the
+ *         eval runner wants so LLM calls show up under each eval case.
+ * "off"   does nothing.
+ */
+export type TraceMode = "logs" | "span" | "off";
+
+export function tracing(mode: TraceMode = "logs"): { callbacks: never[]; flush: () => Promise<void> } {
+  if (mode === "span") {
+    return { callbacks: [new BraintrustLangChainCallbackHandler()] as never[], flush: async () => {} };
+  }
+  const l = mode === "logs" ? getLogger() : null;
   if (!l) return { callbacks: [], flush: async () => {} };
   return {
     // The handler matches LangChain's callback shape; the cast covers the

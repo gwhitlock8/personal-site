@@ -61,6 +61,18 @@ gh repo create personal-site --public --source=. --push
 
 To read logs, open the Upstash console's Data Browser and look at the `chats` and `leads` lists. Newest entries are first.
 
+### Tracing and evals (optional)
+
+Set `BRAINTRUST_API_KEY` (and `BRAINTRUST_PROJECT_ID` if the project isn't named "My Project") in `.env.local` or Vercel to trace the public chat and fit check in Braintrust. Without a key nothing is sent.
+
+```bash
+npm run eval          # chat + fit check evals, logged as Braintrust experiments
+npm run eval -- chat  # chat only
+npm run eval:seed     # upload the cases as Braintrust datasets
+```
+
+The evals call the real model, so a run costs a few cents. They need `MOONSHOT_API_KEY` in `.env.local` and `BRAINTRUST_API_KEY` in `.env.braintrust`.
+
 ## Costs
 
 Kimi K3 costs $3 per million input tokens ($0.30 when cached) and $15 per million output tokens. A typical question sends about 3,000 tokens and gets about 200 back, plus K3's hidden reasoning tokens, which bill as output. That works out to roughly 1 to 2 cents per message at low effort. The rate limit is 20 messages per visitor per 10 minutes and 5 fit checks. Moonshot also lets you set a spending cap.

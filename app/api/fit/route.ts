@@ -5,7 +5,7 @@ export const runtime = "nodejs";
 export const maxDuration = 60;
 
 export async function POST(req: Request) {
-  if (!(await rateLimit(clientIp(req), 5))) {
+  if (!(await rateLimit(`fit:${clientIp(req)}`, 5))) {
     return Response.json({ error: "Too many fit checks. Try again in a few minutes." }, { status: 429 });
   }
 
@@ -16,7 +16,7 @@ export async function POST(req: Request) {
   }
 
   try {
-    const result = await runFit(text);
+    const result = await runFit(text, undefined, { sessionId: String(sessionId ?? "anon").slice(0, 64) });
     await logChat({ sessionId: String(sessionId ?? "anon").slice(0, 64), type: "fit", jd: text, fit: result.fit });
     return Response.json(result);
   } catch (err) {

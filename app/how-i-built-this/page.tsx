@@ -153,9 +153,29 @@ const model = kimi().withStructuredOutput(FitSchema, {
             chain answers faster with fewer ways to fail. Contact capture uses a plain form instead of a tool call.
           </p>
           <p>
-            Next I plan to move to a LangGraph agent with tools for lead capture and booking time, add an evaluation set
-            of real questions from the chat logs, and compare K3 with other models through the same
-            interface.
+            Next I plan to move to a LangGraph agent with tools for lead capture and booking time, and to compare K3 with
+            other models on the eval set below through the same interface.
+          </p>
+        </Section>
+
+        <Section title="Observability and evals with Braintrust">
+          <p>
+            The public chat and the job description fit check send traces to Braintrust through LangChain's callback
+            interface: the question, the retrieved sections, the prompt, the answer, latency and token use, tagged by
+            persona and visitor session. Tracing is off unless an API key is set, it flushes before each response ends so
+            Vercel can't freeze it mid-send, and the private admin tools are left out on purpose.
+          </p>
+          <p>
+            An eval set of 20 chat questions and 3 job descriptions lives in the repo. It covers plain facts, things the
+            knowledge base doesn't support, and guardrails such as phone numbers, customer names and prompt injection.
+            Rule checks catch hard failures. Judge scorers, also run on Kimi K3, check each answer against the knowledge
+            files and a short rubric. A K3 judge grading K3 is not independent, so the rules carry the weight.
+          </p>
+          <p>
+            Testing it end to end found two real defects. One chat counter was shared with the fit check, so five questions
+            locked a visitor out of the fit check for ten minutes. A knowledge file also said 100% net revenue retention
+            where the real figure is above 100%, and the assistant repeated it faithfully. Both are fixed and covered by
+            tests.
           </p>
         </Section>
 
@@ -163,7 +183,7 @@ const model = kimi().withStructuredOutput(FitSchema, {
           <p>
             The system prompt limits answers to the knowledge files and tells the model to say when it doesn't know rather
             than guess. Inputs are length-capped, only recent turns are sent, and each visitor is rate-limited. API keys
-            stay on the server. Visitors are told under the chat box that conversations are saved.
+            stay on the server. Visitors are told under the chat box that conversations are saved and traced.
           </p>
         </Section>
 

@@ -21,5 +21,5 @@ JavaScript and Node.js, TypeScript, Ruby on Rails, React, PostgreSQL, Git. Gavin
 ## Customer success
 Executive business reviews, contract renewals, expansion and upsell, customer retention, operational dashboards.
 
-## Honest gaps
-Gavin has not worked directly on payments or billing systems; his financial services experience is workflow and operations automation for banks and wealth managers. He has influenced product roadmaps through customer and field feedback rather than a formal product role.
+## Honest gaps and weaknesses
+Gavin's gaps, stated plainly. He has not worked directly on payments or billing systems; his financial services experience is workflow and operations automation for banks and wealth managers. He has influenced product roadmaps through customer and field feedback rather than a formal product role. He is not a Python specialist and no longer codes professionally; he builds prototypes with AI coding tools and still does deep troubleshooting. He has no security domain expertise, though he has used companies' security and trust centers to explain their security posture to customers. His hands-on data work is Snowflake and BigQuery, not Databricks, Spark or Redshift.

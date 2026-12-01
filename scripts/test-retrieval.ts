@@ -22,6 +22,8 @@ const cases: [string, string][] = [
   ["Has he worked on payments?", "skills"],
   ["customer success renewals churn", "experience"],
   ["What AI prototypes has Gavin built for customers?", "career-notes/An AI prototype"],
+  ["What are his weaknesses?", "skills/Honest gaps and weaknesses"],
+  ["What are his gaps or limits?", "skills/Honest gaps and weaknesses"],
   ["Has he deployed to GCP with Terraform?", "career-notes/Getting ServiceNow to deploy into GCP"],
   ["Did he build a DEX integration that was released on the ServiceNow Store?", "career-notes/A DEX integration released"],
   ["Has he built integrations with Teams and Slack?", "career-notes/Integrations with Microsoft Teams and Slack"],

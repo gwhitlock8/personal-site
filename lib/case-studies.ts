@@ -87,12 +87,12 @@ export const caseStudies: CaseStudy[] = [
     context: "Personal project",
     title: "This site and its AI assistant",
     summary:
-      "A RAG assistant over my resume and notes, built with LangChain.js and Kimi K3, plus a private job-search tracker that reads my email and drafts tailored resumes.",
+      "A RAG assistant over my resume and notes, built with LangChain.js and Kimi K3 and traced and evaluated in Braintrust, plus a private job-search tracker that reads my email and drafts tailored resumes.",
     outcome: "Live on this page; ask it anything",
     problem: [],
     built: [],
     result: [],
-    stack: ["Next.js", "LangChain.js", "Kimi K3", "Vercel", "Upstash Redis", "Vercel Blob"],
+    stack: ["Next.js", "LangChain.js", "Kimi K3", "Braintrust", "Vercel", "Upstash Redis", "Vercel Blob"],
     href: "/how-i-built-this",
   },
 ];

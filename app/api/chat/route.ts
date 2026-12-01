@@ -12,7 +12,7 @@ const MAX_HISTORY = 8;
 type ChatRequest = { messages?: ChatTurn[]; persona?: string; sessionId?: string };
 
 export async function POST(req: Request) {
-  if (!(await rateLimit(clientIp(req)))) {
+  if (!(await rateLimit(`chat:${clientIp(req)}`))) {
     return Response.json({ error: "Too many messages. Try again in a few minutes." }, { status: 429 });
   }
 
@@ -38,7 +38,7 @@ export async function POST(req: Request) {
   const history = messages.slice(0, -1).slice(-MAX_HISTORY);
 
   try {
-    const { stream, sources, flush } = await runChat({ history, question: last.content, persona });
+    const { stream, sources, flush } = await runChat({ history, question: last.content, persona, sessionId });
 
     // Pipe LangChain's async string stream into a web ReadableStream.
     // Sources travel in a response header so the body stays plain text.

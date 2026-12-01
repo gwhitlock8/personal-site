@@ -5,7 +5,7 @@ import type { Document } from "@langchain/core/documents";
 import { loadKnowledge, coreProfile } from "./knowledge";
 import { BM25Retriever } from "./retriever";
 import { kimi } from "./model";
-import { tracing } from "./tracing";
+import { tracing, type TraceMode } from "./tracing";
 import { chatPrompt, fitPrompt, personaGuidance, type Persona } from "./prompts";
 
 export type ChatTurn = { role: "user" | "assistant"; content: string };
@@ -41,7 +41,14 @@ function toSources(docs: Document[]): Source[] {
  *     -> Kimi K3
  *     -> string parser, streamed token by token
  */
-export async function runChat(opts: { history: ChatTurn[]; question: string; persona?: Persona }) {
+export async function runChat(opts: {
+  history: ChatTurn[];
+  question: string;
+  persona?: Persona;
+  sessionId?: string;
+  /** Where Braintrust traces go. The eval runner passes "span" so calls nest under each eval case. */
+  trace?: TraceMode;
+}) {
   const retriever = await getRetriever();
 
   // Include the previous user turn so follow-ups like "tell me more" still retrieve well.
@@ -50,7 +57,7 @@ export async function runChat(opts: { history: ChatTurn[]; question: string; per
 
   const chain = chatPrompt.pipe(kimi()).pipe(new StringOutputParser());
 
-  const trace = tracing();
+  const trace = tracing(opts.trace);
   const stream = await chain.stream(
     {
       persona: personaGuidance[opts.persona ?? "none"],
@@ -59,7 +66,12 @@ export async function runChat(opts: { history: ChatTurn[]; question: string; per
       history: opts.history.map((m) => (m.role === "user" ? new HumanMessage(m.content) : new AIMessage(m.content))),
       question: opts.question,
     },
-    { callbacks: trace.callbacks, runName: "public-chat" },
+    {
+      callbacks: trace.callbacks,
+      runName: "public-chat",
+      tags: ["public", `persona:${opts.persona ?? "none"}`],
+      metadata: { sessionId: opts.sessionId, persona: opts.persona ?? "none", sources: docs.length },
+    },
   );
 
   // Call flush once the stream has been fully read.
@@ -80,7 +92,11 @@ export const FitSchema = z.object({
 export type Fit = z.infer<typeof FitSchema>;
 
 /** `extra` adds admin-only context (the Experience bank); the public site never passes it. */
-export async function runFit(jd: string, extra?: string): Promise<{ fit: Fit; sources: Source[] }> {
+export async function runFit(
+  jd: string,
+  extra?: string,
+  opts: { sessionId?: string; trace?: TraceMode } = {},
+): Promise<{ fit: Fit; sources: Source[] }> {
   // The whole knowledge base is small (~3K words), so the fit check reads all of it.
   // Keyword retrieval alone missed relevant sections for long job descriptions and
   // produced false "gaps". Sections are ordered by relevance; the top ones become the chips.
@@ -97,14 +113,19 @@ export async function runFit(jd: string, extra?: string): Promise<{ fit: Fit; so
   });
 
   // Only the public check is traced. A call with `extra` comes from the admin tools.
-  const trace = extra ? { callbacks: [], flush: async () => {} } : tracing();
+  const trace = tracing(extra ? "off" : opts.trace);
   const fit = await fitPrompt.pipe(model).invoke(
     {
       profile: await coreProfile(),
       context: extra ? `${formatDocs(docs)}\n\n## Experience bank\n${extra}` : formatDocs(docs),
       jd,
     },
-    { callbacks: trace.callbacks, runName: "fit-check" },
+    {
+      callbacks: trace.callbacks,
+      runName: "fit-check",
+      tags: ["public", "fit-check"],
+      metadata: { sessionId: opts.sessionId, jdChars: jd.length },
+    },
   );
   await trace.flush();
   return { fit, sources: toSources(ranked.slice(0, 6)) };

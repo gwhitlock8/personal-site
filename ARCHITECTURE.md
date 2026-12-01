@@ -37,8 +37,10 @@ The job fit check (`/api/fit`) follows the same path. It retrieves 8 sections in
 | `lib/model.ts` | `ChatOpenAI` configured for Moonshot and Kimi K3. |
 | `lib/prompts.ts` | System rules, persona guidance, chat and fit templates. |
 | `lib/chains.ts` | Wires retriever → prompt → model for chat (streaming) and fit (structured). |
+| `lib/tracing.ts` | Braintrust tracing for the public chat and fit check. Off without `BRAINTRUST_API_KEY`; flushes before the response ends. |
 | `lib/store.ts` | Upstash Redis for logs, leads and the rate limiter. No-ops locally. |
 | `app/api/*` | HTTP layer: validation, limits, streaming, errors. |
+| `scripts/eval/` | Eval cases, scorers and runner for Braintrust (`npm run eval`), plus `eval:seed` to upload the cases as datasets. |
 | `scripts/test-retrieval.ts` | Offline tests, including a fake Moonshot server that checks the exact request. |
 
 ## Decisions and tradeoffs
@@ -53,6 +55,8 @@ The job fit check (`/api/fit`) follows the same path. It retrieves 8 sections in
 
 **Chain, not agent.** K3 requires the full assistant message, including `reasoning_content`, to be sent back on tool-calling turns. LangChain's OpenAI adapter doesn't reliably round-trip that field. A single-pass chain avoids the problem and responds faster. Lead capture is a plain form instead of a tool.
 
+**Tracing and evals.** Braintrust's LangChain callback handler is attached through `callbacks`, so retrieval, prompt and model calls each show up as spans. Only the public chat and fit check are traced; admin and resume tailoring handle private data and are not. The eval runner passes `trace: "span"` so calls nest under each eval case instead of the production logs. Rule scorers carry the weight, since a Kimi K3 judge grading Kimi K3 is not independent.
+
 **Plain-text streaming.** The route streams raw text and puts sources in a response header. That's simpler than server-sent events or the Vercel AI SDK protocol, and easy to read in devtools.
 
 **Guardrails.** Answer only from context and admit gaps. Never invent numbers or references. Ignore prompt-injection attempts. Inputs are length-capped, history is trimmed, visitors are rate-limited, and keys stay on the server.
@@ -63,7 +67,7 @@ The job fit check (`/api/fit`) follows the same path. It retrieves 8 sections in
 2. **Request path.** "The question goes to a Next.js route. A retriever pulls the five most relevant sections, a prompt template combines them with rules and the visitor's persona, and K3 streams the answer back. The chips under each reply show which sections it used, so you can check the grounding."
 3. **One interesting decision.** "Moonshot has no embeddings API, and my corpus is tiny, so I wrote a BM25 retriever behind LangChain's retriever interface. It's free, deterministic and swappable."
 4. **One thing I deliberately didn't do.** "No agent loop yet. K3's thinking mode requires round-tripping reasoning tokens on tool calls, which adapters handle poorly. A chain was faster and more reliable for v1."
-5. **How I'd take it to production for a customer.** "Evals from real chat logs, embeddings once the corpus grows, LangGraph for tools, and tracing with LangSmith."
+5. **How I'd take it to production for a customer.** "It's already traced and evaluated in Braintrust. Next I'd grow the eval set from real chat logs, add embeddings once the corpus grows, and move to LangGraph for tools."
 
 ## Next steps
 
