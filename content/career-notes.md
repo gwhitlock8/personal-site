@@ -35,8 +35,8 @@ Gavin has built integrations for POCs with Microsoft Entra, RingCentral and Igni
 ## Moving from customer success into sales engineering
 In 2021 Gavin moved from Senior Enterprise CSM to Sales Engineer at LogicMonitor. As a CSM he managed 17 of the company's largest accounts with net revenue retention above 100% and no churn, which gave him a practical view of what customers need after the deal closes. He closed more than $150K in new business while ramping as an SE.
 
-## A DEX integration released on the ServiceNow Store
-As an AI Solution Architect at ServiceNow, Gavin built a Now Assist POC and integrated a digital employee experience (DEX) tool, so the assistant could fix IT issues affecting an individual employee's own machine. That custom integration was later released on the ServiceNow Store.
+## A DEX integration for Now Assist
+As an AI Solution Architect at ServiceNow, Gavin built a Now Assist POC and integrated a digital employee experience (DEX) tool, so the assistant could fix IT issues affecting an individual employee's own machine. The integration was custom-built for the POC.
 
 ## Why he went to a coding bootcamp (Flatiron School)
 As a customer success manager at ClearDATA, Gavin worked in the AWS and Azure consoles every day and leaned far more technical than other CSMs, but his title didn't show it. He enrolled in Flatiron School's full-stack software engineering bootcamp in 2019 to make those technical skills official on his resume, planning to move into a solution consultant role afterward. At Flatiron he learned full-stack web development, mainly Ruby on Rails, plus React and JavaScript. His bootcamp projects are on his GitHub (github.com/gwhitlock8).

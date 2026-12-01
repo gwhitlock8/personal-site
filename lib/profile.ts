@@ -60,7 +60,7 @@ export const experience: Role[] = [
     end: "May 2026",
     bullets: [
       "Built Now Assist POCs and prototypes demonstrating AI agents and workflow automation.",
-      "Built a DEX integration that fixes device issues. ServiceNow later released it on the Store.",
+      "Built a DEX integration that lets Now Assist fix issues on an employee's own device.",
       "Ran AI discovery workshops with financial services and wealth management firms to find where automation would pay off.",
       "Supported strategic pursuits across wealth management and financial services.",
     ],

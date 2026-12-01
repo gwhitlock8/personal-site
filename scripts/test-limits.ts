@@ -3,6 +3,7 @@
 // fit check for ten minutes. Runs against a fake Upstash REST server.
 import http from "node:http";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import type { AddressInfo } from "node:net";
 
 const counts = new Map<string, number>();
@@ -41,8 +42,13 @@ for (let i = 0; i < 4; i++) assert.equal((await fit(post("{}"))).status, 400);
 assert.equal((await fit(post("{}"))).status, 429, "sixth fit check in the window is limited");
 console.log("ok  fit check keeps its own limit of 5");
 
+// Gavin asked to drop the claim that his DEX integration was released on the ServiceNow Store.
+for (const f of ["content/career-notes.md", "content/profile.md", "content/skills.md", "lib/profile.ts", "lib/resume/base.ts"]) {
+  assert.ok(!/(released|release|published)\b[^.]{0,40}\b(on|in) the (ServiceNow )?Store/i.test(readFileSync(f, "utf8")), `${f} must not claim a ServiceNow Store release`);
+}
+console.log("ok  no file claims the DEX integration reached the ServiceNow Store");
+
 // The knowledge base must not carry the old retention figure.
-import { readFileSync } from "node:fs";
 for (const f of ["content/profile.md", "content/career-notes.md", "content/skills.md"]) {
   assert.ok(!/(?<!above )100% net revenue retention/i.test(readFileSync(f, "utf8")), `${f} should say above 100%`);
 }

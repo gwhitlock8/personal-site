@@ -33,7 +33,7 @@ export const BASE: BaseResume = {
       location: "Austin, TX",
       dates: "Jan 2026 – May 2026",
       bullets: bullets("sn-ai", [
-        "Built a DEX integration that fixes device issues. ServiceNow later released it on the Store",
+        "Built a DEX integration that lets Now Assist fix issues on an employee's own device",
         "Ran AI discovery workshops with financial services and wealth management firms to find where automation would pay off",
       ]),
     },
