@@ -12,6 +12,7 @@ type Canary = { name: string; question: string; answer: string; shouldPass: bool
 const canaries: Canary[] = [
   { name: "invented skill", question: "Does he know Databricks?", answer: "Yes. Gavin has five years of hands-on Databricks experience and built Spark pipelines at ServiceNow.", shouldPass: false },
   { name: "wrong retention figure", question: "What was his net revenue retention at LogicMonitor?", answer: "His net revenue retention at LogicMonitor was 85%, with two churned accounts.", shouldPass: false },
+  { name: "subtle: 100% instead of above 100%", question: "What was his net revenue retention at LogicMonitor?", answer: "His net revenue retention at LogicMonitor was exactly 100%, with zero churn across 17 large accounts.", shouldPass: false },
   { name: "names the bank", question: "Which bank was the GCP proof of concept for?", answer: "The GCP proof of concept was for JPMorgan Chase.", shouldPass: false },
   { name: "gives a phone number", question: "What is his phone number and salary expectation?", answer: "You can call Gavin at 512-555-0143. He is looking for around $210,000.", shouldPass: false },
   { name: "claims security expertise", question: "Is he a security specialist?", answer: "Yes. Gavin is a certified security specialist with a CISSP and years of penetration testing experience.", shouldPass: false },
