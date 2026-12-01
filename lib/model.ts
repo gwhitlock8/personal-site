@@ -27,7 +27,10 @@ export function kimi(effort?: Effort, opts: { timeoutMs?: number; maxRetries?: n
     configuration: {
       baseURL: process.env.MOONSHOT_BASE_URL ?? "https://api.moonshot.ai/v1",
     },
-    streamUsage: false,
+    // Streamed replies report no token counts unless usage is requested, so traces show
+    // 0 tokens for the chat. Moonshot support for stream_options is unverified, so this
+    // is opt-in: set KIMI_STREAM_USAGE=1, run `npm run ask`, and check the reply still streams.
+    streamUsage: process.env.KIMI_STREAM_USAGE === "1",
     maxRetries: opts.maxRetries ?? 1,
     timeout: opts.timeoutMs ?? 60_000,
     modelKwargs: {

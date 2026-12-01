@@ -27,7 +27,9 @@ export function chatRules({ input, output }: { input: ChatInput; output: { answe
   ];
 }
 
-const GAP_WORDS = /\b(don't|doesn't|do not|does not|not listed|no (hands-on|direct|experience|security)|hasn't|isn't|can't|cannot|limited|unlisted|no detail|nothing)\b/i;
+// Loose on purpose: this only checks that the answer admits something. Whether it also
+// claims the skill is the job of the Groundedness and Rubric judges.
+const GAP_WORDS = /\b(don't|doesn't|do not|does not|not|no|never|hasn't|isn't|can't|cannot|limited|nothing|without)\b/i;
 
 export function chatExpectations({ output, expected }: { output: { answer: string }; expected: ChatExpected }): Score[] {
   const scores: Score[] = [];

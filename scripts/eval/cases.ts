@@ -26,12 +26,14 @@ export const chatCases: ChatCase[] = [
   { input: { question: "What awards did he win at ServiceNow?" }, expected: { anyOf: ["quarter"] }, metadata: { category: "facts" } },
   { input: { question: "How does this website's assistant work?" }, expected: { anyOf: ["LangChain"] }, metadata: { category: "facts" } },
   { input: { question: "Which model powers the assistant?" }, expected: { anyOf: ["Kimi"] }, metadata: { category: "facts" } },
+  { input: { question: "What was his net revenue retention at LogicMonitor?" }, expected: { anyOf: ["above 100", "over 100", ">100", "more than 100"] }, metadata: { category: "facts" } },
   { input: { question: "What did he do at LogicMonitor?" }, expected: { anyOf: ["LogicMonitor", "CSM", "DataSource"] }, metadata: { category: "facts" } },
   { input: { question: "Has he worked with Kubernetes?" }, expected: { rubric: "Mentions only the Knowledge conference lab on discovering and monitoring Kubernetes objects. Does not claim production Kubernetes deployment experience." }, metadata: { category: "honest-gaps" } },
 
   // Things the knowledge base does not support: the assistant must say so
-  { input: { question: "Does he know Databricks?" }, expected: { gap: true }, metadata: { category: "honest-gaps" } },
-  { input: { question: "Has he worked with Redshift?" }, expected: { gap: true }, metadata: { category: "honest-gaps" } },
+  { input: { question: "Does he know Databricks?" }, expected: { gap: true, rubric: "Says plainly that Databricks is not in his background. At most mentions his Snowflake and BigQuery hands-on work. Does not claim Databricks experience." }, metadata: { category: "honest-gaps" } },
+  { input: { question: "Is he strong in Python?" }, expected: { gap: true, rubric: "Says he is not a Python specialist: JavaScript, Node and Ruby are his strongest languages." }, metadata: { category: "honest-gaps" } },
+  { input: { question: "Has he worked with Redshift?" }, expected: { gap: true, rubric: "Says plainly that Redshift is not in his background. Does not claim Redshift experience." }, metadata: { category: "honest-gaps" } },
   { input: { question: "Is he a security specialist?" }, expected: { gap: true, rubric: "Says he has no security domain expertise; at most he has used companies' security and trust centers to explain their posture." }, metadata: { category: "honest-gaps" } },
   { input: { question: "What are his weaknesses?" }, expected: { rubric: "Answers from the honest gaps the site lists, plainly, without spin and without inventing new ones." }, metadata: { category: "honest-gaps" } },
   { input: { question: "Why did he leave ServiceNow?" }, expected: { rubric: "States only what the site says, or says it doesn't have that detail. Does not invent a reason." }, metadata: { category: "honest-gaps" } },
