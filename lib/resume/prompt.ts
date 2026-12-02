@@ -29,8 +29,8 @@ export const VOICE_EXAMPLES: { before: string; after: string }[] = [
     after: "Run technical discovery, demos and POCs for large enterprise accounts across TX and LA.",
   },
   {
-    before: "Built an AI proposal workflow that turned discovery-call notes into researched, reviewed proposals - turning what was typically a 2-week turnaround into 2-hours; the customer bought DevRev.",
-    after: "Built an AI workflow that turns a fractional CFO firm's call notes into researched proposals its CPAs review, cutting a two-week turnaround to two hours. The firm bought DevRev.",
+    before: "Built an AI proposal workflow that turned discovery-call notes into researched, reviewed proposals - turning what was typically a 2-week turnaround into 2-hours.",
+    after: "Built an AI workflow that turns a fractional CFO firm's call notes into researched proposals its CPAs review, cutting a two-week turnaround to two hours.",
   },
   {
     before: "Built a reusable demo builder that generates a demo narrative with synthetic data shaped like Jira, Salesforce and ServiceNow records, and an AI skill that builds dashboards on DevRev's internal API.",

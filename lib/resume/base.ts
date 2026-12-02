@@ -22,7 +22,7 @@ export const BASE: BaseResume = {
       dates: "May 2026 – Present",
       bullets: bullets("devrev", [
         "Run technical discovery, demos and POCs for large enterprise accounts across TX and LA",
-        "Built an AI workflow that turns a fractional CFO firm's call notes into researched proposals its CPAs review, cutting a two-week turnaround to two hours. The firm bought DevRev",
+        "Built an AI workflow that turns a fractional CFO firm's call notes into researched proposals its CPAs review, cutting a two-week turnaround to two hours",
         "Built Microsoft Teams and Slack integrations for POCs",
       ]),
     },

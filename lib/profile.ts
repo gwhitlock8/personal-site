@@ -45,7 +45,7 @@ export const experience: Role[] = [
     bullets: [
       "Run technical discovery, demos and POCs for large enterprise accounts across TX and LA.",
       "Built POC integrations with Microsoft Entra (wrote the OAuth flow for automatic SSO provisioning), Teams and Slack.",
-      "Built an AI workflow that turns a fractional CFO firm's call notes into researched proposals its CPAs review, cutting a two-week turnaround to two hours. The firm bought DevRev.",
+      "Built an AI workflow that turns a fractional CFO firm's call notes into researched proposals its CPAs review, cutting a two-week turnaround to two hours.",
       "Built Dia, a command-line tool that stands up a demo-ready DevRev org from a plain-English brief.",
       "Built an AI skill that creates dashboards using DevRev's internal API, working out the API with DevTools and Postman. Built and used MCPs, often from an OpenAPI spec.",
       "Ran partner enablement cycles on the platform and how to sell it.",
