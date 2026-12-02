@@ -19,7 +19,7 @@ export const profile = {
   location: "Austin, TX",
   headline: "Storyteller who ties the technology back to business outcomes",
   intro:
-    "I'm Gavin, an Austin-based solutions engineer with 10+ years in enterprise SaaS. I lead discovery and architecture workshops, then build POCs with AI agents and LLM integrations. I built the assistant on this page with LangChain.js and Kimi K3.",
+    "I'm Gavin, a solutions engineer in Austin. For 10+ years I've worked with enterprise customers at ServiceNow, LogicMonitor and DevRev, mostly figuring out what they're really trying to do and then building something that shows it working. Lately that's AI agents and LLM integrations. The assistant on this page is one of them, so ask it anything about my work.",
   status: "Open to Solutions Engineering roles",
   links: {
     linkedin: "https://www.linkedin.com/in/gavin-whitlock",

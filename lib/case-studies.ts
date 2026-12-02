@@ -24,7 +24,7 @@ export const caseStudies: CaseStudy[] = [
     context: "ServiceNow · Advisory Solution Consultant",
     title: "GCP deployments from ServiceNow for a large US bank",
     summary:
-      "A POC that let users pick components and services from a custom catalog and deploy them into their GCP project, later released as a product offering.",
+      "A large US bank ran everything on GCP, and ServiceNow's cloud management only deployed to AWS and Azure. I built the POC that closed the gap, and ServiceNow later released it as a product offering.",
     outcome: "Released as a product offering; it had only supported AWS and Azure",
     problem: [
       "ServiceNow's cloud management in ITOM deployed through Terraform to AWS and Azure, but not GCP.",
@@ -45,19 +45,20 @@ export const caseStudies: CaseStudy[] = [
     context: "DevRev · Solutions Engineer",
     title: "An AI proposal workflow for a fractional CFO firm",
     summary:
-      "A Grow POC that turned discovery-call notes into researched, reviewed proposals and kept the CRM up to date on its own.",
-    outcome: "Won the deal; shorter time from discovery call to proposal",
+      "A fractional CFO firm took about two weeks to turn a discovery call into a proposal. I built a workflow that does it in two hours, with a CPA reviewing every one before it goes out.",
+    outcome: "Two weeks to two hours, and the firm bought DevRev",
     problem: [
-      "A fractional CFO firm wanted to speed up proposals for its small and mid-size clients and cut the CRM admin work that slowed its team down.",
+      "A fractional CFO firm took about two weeks to turn a discovery call into a proposal for its small and mid-size clients, and CRM admin work slowed its team down.",
+      "Their Head of Business Development pushed to fix it. The firm's one rule was that a CPA or fractional CFO reviews every proposal before it goes out.",
     ],
     built: [
-      "Built the POC on DevRev Grow, DevRev's AI CRM.",
+      "I built the POC on DevRev Grow, DevRev's AI CRM, around that review step.",
       "When notes from a discovery call came in, a workflow parsed them to work out what the prospect needed, researched the company (location, size, headcount) and looked through past proposals for similar ones.",
       "AI drafted a new proposal for the firm's CPAs and fractional CFOs to review. Once they approved it, the workflow pulled the prospect's contact details from the CRM and sent the proposal.",
       "Grow also automated CRM hygiene, so records stayed current without manual entry.",
     ],
     result: [
-      "The workflow shortened the time from discovery call to proposal, and the firm bought DevRev.",
+      "The workflow cut the time from discovery call to proposal from about two weeks to two hours, and the firm bought DevRev.",
     ],
     stack: ["DevRev Grow", "AI workflows", "CRM automation"],
   },
@@ -66,7 +67,7 @@ export const caseStudies: CaseStudy[] = [
     context: "DevRev · Solutions Engineer",
     title: "Dia, a command-line demo builder for DevRev",
     summary:
-      "A tool that turns a plain-English brief into a demo-ready DevRev org, with a click-by-click demo narrative, and cleans up afterward.",
+      "Setting up realistic demo data by hand for every prospect was slow, so I built a tool that does it from a plain-English brief and cleans up afterward.",
     outcome: "Built in about a week; reusable for any prospect",
     problem: [
       "Showing DevRev's AI context layer works best on data shaped like what a prospect keeps in its systems of record, and setting that up by hand for every demo is slow.",
