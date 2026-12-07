@@ -12,7 +12,11 @@ import { Redis } from "@upstash/redis";
 // (lost on restart). Without any of these, admin features refuse to run rather
 // than silently losing data.
 
+export type Check = { kind: "get" | "list" | "members"; key: string; value: string | string[] | null };
+export type Write = { kind: "set" | "remove" | "index" | "push" | "delete"; key: string; value: string; score?: number };
+
 export interface AdminKV {
+  compareWrite(checks: Check[], writes: Write[]): Promise<boolean>;
   get(key: string): Promise<string | null>;
   mget(keys: string[]): Promise<(string | null)[]>;
   set(key: string, value: string, ttlSec?: number): Promise<void>;
@@ -36,6 +40,40 @@ export class AdminStoreNotConfigured extends Error {
 function upstash(url: string, token: string): AdminKV {
   const r = new Redis({ url, token, automaticDeserialization: false });
   return {
+    compareWrite: async (checks, writes) => {
+      if (writes.some(w => w.score !== undefined && !Number.isFinite(w.score))) throw Error("Invalid index score.");
+      const script = `
+        local checks = cjson.decode(ARGV[1])
+        for _, c in ipairs(checks) do
+          if c.kind == 'get' then
+            local v = redis.call('GET', c.key)
+            if (v or cjson.null) ~= c.value then return 0 end
+          else
+            local cmd = c.kind == 'list' and 'LRANGE' or 'ZRANGE'
+            local values = redis.call(cmd,c.key,0,-1)
+            if c.kind == 'members' then table.sort(values) end
+            if #values ~= #c.value then return 0 end
+            for i,v in ipairs(values) do if v ~= c.value[i] then return 0 end end
+          end
+        end
+        local writes = cjson.decode(ARGV[2])
+        for _,w in ipairs(writes) do
+          if w.kind == 'index' or w.kind == 'remove' or w.kind == 'push' then
+            local t = redis.call('TYPE',w.key).ok
+            local expected = w.kind == 'push' and 'list' or 'zset'
+            if t ~= 'none' and t ~= expected then return 0 end
+          end
+        end
+        for _,w in ipairs(writes) do
+          if w.kind == 'set' then redis.call('SET',w.key,w.value)
+          elseif w.kind == 'index' then redis.call('ZADD',w.key,w.score or 0,w.value)
+          elseif w.kind == 'push' then redis.call('LPUSH',w.key,w.value)
+          elseif w.kind == 'delete' then redis.call('DEL',w.key)
+          else redis.call('ZREM',w.key,w.value) end
+        end
+        return 1`;
+      return Number(await r.eval(script, [], [JSON.stringify(checks), JSON.stringify(writes)])) === 1;
+    },
     get: async (k) => (await r.get<string>(k)) ?? null,
     mget: async (keys) => (keys.length ? await r.mget<(string | null)[]>(...keys) : []),
     set: async (k, v, ttl) => {
@@ -75,6 +113,27 @@ function memory(): AdminKV {
     return kv.get(k)?.v ?? null;
   };
   return {
+    compareWrite: async (checks, writes) => {
+      for (const check of checks) {
+        const actual = check.kind === "get" ? live(check.key) : check.kind === "list"
+          ? lists.get(check.key) ?? [] : [...(zsets.get(check.key)?.keys() ?? [])].sort();
+        if (JSON.stringify(actual) !== JSON.stringify(check.value)) return false;
+      }
+      for (const w of writes) {
+        if (w.kind === "set") kv.set(w.key, { v: w.value });
+        else if (w.kind === "delete") { kv.delete(w.key); lists.delete(w.key); zsets.delete(w.key); }
+        else if (w.kind === "push") {
+          if (!lists.has(w.key)) lists.set(w.key, []);
+          lists.get(w.key)!.unshift(w.value);
+        }
+        else if (w.kind === "remove") zsets.get(w.key)?.delete(w.value);
+        else {
+          if (!zsets.has(w.key)) zsets.set(w.key, new Map());
+          zsets.get(w.key)!.set(w.value, w.score ?? 0);
+        }
+      }
+      return true;
+    },
     get: async (k) => live(k),
     mget: async (keys) => keys.map(live),
     set: async (k, v, ttl) => {
@@ -116,6 +175,8 @@ function memory(): AdminKV {
 function prefixed(kv: AdminKV, prefix: string): AdminKV {
   const p = (k: string) => prefix + k;
   return {
+    compareWrite: (checks, writes) => kv.compareWrite(
+      checks.map(c => ({ ...c, key: p(c.key) })), writes.map(w => ({ ...w, key: p(w.key) }))),
     get: (k) => kv.get(p(k)),
     mget: (keys) => kv.mget(keys.map(p)),
     set: (k, v, ttl) => kv.set(p(k), v, ttl),

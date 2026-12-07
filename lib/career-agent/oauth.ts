@@ -5,16 +5,19 @@ export const origin = "https://www.gavinwhitlock.com";
 export const resource = origin + "/api/career/mcp";
 export const scope = "career:propose";
 export const recruiterScope = "career:recruiter-proposals";
+export const mergeScope = "career:merge";
+export const mergeResource = origin + "/api/career/merge-mcp";
 export const recruiterResource = origin + "/api/career/recruiter-mcp";
 export function resourceFor(permission: string) {
-  return permission === recruiterScope ? recruiterResource : resource;
+  return permission === mergeScope ? mergeResource : permission === recruiterScope ? recruiterResource : resource;
 }
-export const scopes = [scope, recruiterScope] as const;
+export const scopes = [scope, recruiterScope, mergeScope] as const;
 const permission = z.enum(scopes);
 
 export function requestedScope(value?: string | null) {
   const list = value?.trim().split(/\s+/) ?? [scope];
   if (list.some((part) => !permission.safeParse(part).success)) return null;
+  if (list.includes(mergeScope)) return list.length === 1 ? mergeScope : null;
   return list.includes(recruiterScope) ? recruiterScope : scope;
 }
 export const clientId = "https://chatgpt.com/oauth/client.json";
@@ -24,7 +27,7 @@ const nonce = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
 const claims = z.discriminatedUnion("type", [
   z.object({ type: z.literal("code"), exp: z.number(), nonce, challenge: nonce, permission: permission.default(scope) }),
   z.object({ type: z.literal("access"), exp: z.number(), nonce, permission: permission.default(scope) }),
-  z.object({ type: z.literal("refresh"), exp: z.number(), nonce, permission: z.literal(recruiterScope) }),
+  z.object({ type: z.literal("refresh"), exp: z.number(), nonce, permission: z.enum([recruiterScope, mergeScope]) }),
 ]);
 
 export const authorizationParams = z.object({
@@ -34,7 +37,7 @@ export const authorizationParams = z.object({
   code_challenge_method: z.literal("S256"),
   code_challenge: nonce,
   state: z.string().min(1).max(500),
-  resource: z.enum([resource, recruiterResource]),
+  resource: z.enum([resource, recruiterResource, mergeResource]),
   scope: z.string().max(120).refine((value) => requestedScope(value) !== null).optional(),
 }).refine((params) => resourceFor(requestedScope(params.scope) ?? scope) === params.resource);
 

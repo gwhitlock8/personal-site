@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { adminDb } from "./db";
+import { adminDb, type Check, type Write } from "./db";
 import type { EventKind, EventRecord, Item, ProposedChange } from "./pipeline";
 
 // Storage layout in the admin database:
@@ -20,34 +20,50 @@ export async function listItems(): Promise<Item[]> {
 }
 
 export async function getItem(id: string): Promise<Item | null> {
-  const raw = await adminDb().get(itemKey(id));
-  return raw ? (JSON.parse(raw) as Item) : null;
+  const [raw, archived] = await adminDb().mget([itemKey(id), "merge:archive:" + id]);
+  return raw && !archived ? JSON.parse(raw) as Item : null;
 }
 
-export async function saveItem(item: Item): Promise<void> {
-  const db = adminDb();
-  item.updatedAt = new Date().toISOString();
-  await db.set(itemKey(item.id), JSON.stringify(item));
-  await db.zadd("items", Date.parse(item.updatedAt), item.id);
+function active(id: string): Check {
+  return { kind: "get", key: "merge:archive:" + id, value: null };
 }
+
+async function writeItem(item: Item, extra: Write[] = []) {
+  const related = item.kind === "application" ? item.opportunityId : item.applicationId;
+  const checks = [active(item.id)];
+  // Historical cross-type links retained by a merge may still point to its archive.
+  if (related) {
+    const old = await adminDb().get(itemKey(item.id));
+    const previous: Item | null = old ? JSON.parse(old) : null;
+    const prior = previous?.kind === "application" ? previous.opportunityId : previous?.applicationId;
+    if (prior !== related) checks.push(active(related));
+    checks.push({kind:"get", key:itemKey(item.id), value:old});
+  }
+  item.updatedAt = new Date().toISOString();
+  if (!await adminDb().compareWrite(checks, [
+    {kind:"set",key:itemKey(item.id),value:JSON.stringify(item)},
+    {kind:"index",key:"items",value:item.id,score:Date.parse(item.updatedAt)}, ...extra]))
+    throw Error("Record changed or archived. Reload the tracker.");
+}
+export async function saveItem(item: Item): Promise<void> { await writeItem(item); }
 
 export async function deleteItem(id: string): Promise<void> {
-  const db = adminDb();
-  await db.zrem("items", id);
-  await db.del(itemKey(id));
-  await db.del(eventsKey(id));
+  if (!await adminDb().compareWrite([active(id), {kind:"members",key:"merge:sources:" + id,value:[]}], [
+    {kind:"remove",key:"items",value:id}, {kind:"delete",key:itemKey(id),value:""},
+    {kind:"delete",key:eventsKey(id),value:""}])) throw Error("Merged history is retained.");
 }
 
 export async function listEvents(id: string): Promise<EventRecord[]> {
-  return (await adminDb().lrange(eventsKey(id))).map((r) => JSON.parse(r) as EventRecord);
+  const db = adminDb();
+  const owners = [id,...await db.zrevAll("merge:sources:" + id)];
+  const lists = await Promise.all(owners.map(owner => db.lrange(eventsKey(owner))));
+  return lists.flat().map(r => JSON.parse(r) as EventRecord).sort((a,b) => b.at.localeCompare(a.at));
 }
 
-/** Records an Event and resets the item's follow-up clock. */
 export async function addEvent(item: Item, kind: EventKind, summary: string, link?: string, at = new Date()) {
   const event: EventRecord = { id: newId(), at: at.toISOString(), kind, summary, link };
-  await adminDb().lpush(eventsKey(item.id), JSON.stringify(event));
   if (event.at > item.lastEventAt) item.lastEventAt = event.at;
-  await saveItem(item);
+  await writeItem(item,[{kind:"push",key:eventsKey(item.id),value:JSON.stringify(event)}]);
   return event;
 }
 
@@ -71,8 +87,9 @@ export async function threadItem(threadId: string) {
 }
 export async function linkThread(threadId: string, itemId: string) {
   const db = adminDb();
-  await db.set(`thread:${threadId}`, itemId);
-  await db.zadd("threads", Date.now(), threadId);
+  if (!await db.compareWrite([active(itemId)], [
+    {kind:"set",key:`thread:${threadId}`,value:itemId}, {kind:"index",key:"threads",value:threadId,score:Date.now()}]))
+    throw Error("Thread target was archived.");
 }
 /** Thread ids tied to items, so the Gmail script can check them for new messages. */
 export async function trackedThreads(): Promise<string[]> {
@@ -82,13 +99,10 @@ export async function trackedThreads(): Promise<string[]> {
 export async function saveProposal(p: ProposedChange, options?: { ifAbsent?: boolean }) {
   const db = adminDb();
   const key = `proposal:${p.id}`;
-  if (options?.ifAbsent) {
-    if (!(await db.setIfAbsent(key, JSON.stringify(p)))) return false;
-  } else {
-    await db.set(key, JSON.stringify(p));
-  }
-  await db.zadd("proposals", Date.parse(p.createdAt), p.id);
-  return true;
+  const checks = [...new Set([p.itemId,...(p.candidateIds ?? [])].filter((id): id is string => !!id))].map(active);
+  if (options?.ifAbsent) checks.push({kind:"get",key,value:null});
+  return db.compareWrite(checks, [{kind:"set",key,value:JSON.stringify(p)},
+    {kind:"index",key:"proposals",value:p.id,score:Date.parse(p.createdAt)}]);
 }
 export async function getProposal(id: string): Promise<ProposedChange | null> {
   const raw = await adminDb().get(`proposal:${id}`);

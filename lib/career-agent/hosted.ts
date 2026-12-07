@@ -4,7 +4,8 @@ import { z } from "zod";
 import { adminDb } from "../admin/db";
 import { isForwardMove } from "../admin/matching";
 import { getItem, getProposal, saveItem, saveProposal } from "../admin/repo";
-import { recruiterScope, scope } from "./oauth";
+import { registerMergeTools } from "./merge-tools";
+import { mergeScope, recruiterScope, scope } from "./oauth";
 import { proposeFromRecruiterEmail, recruiterInput } from "./recruiter";
 import { traceCareerOperation } from "../tracing";
 
@@ -25,9 +26,13 @@ function result(data: Record<string, unknown>) {
   return { content: [{ type: "text" as const, text: JSON.stringify(data) }], structuredContent: data };
 }
 
-export function createHostedCareerServer(permission: typeof scope | typeof recruiterScope = scope) {
+export function createHostedCareerServer(permission: typeof scope | typeof recruiterScope | typeof mergeScope = scope) {
   const server = new McpServer({ name: "career-ops-tracker", version: "0.1.0" });
 
+  if (permission === mergeScope) {
+    registerMergeTools(server);
+    return server;
+  }
   if (permission === recruiterScope) {
     server.registerTool("check_recruiter_tracker", {
       description: "Check tracker connectivity and record optional aggregate Gmail scan counts in Braintrust, including no-op scans. Reads no application or email contents and makes no tracker changes.",

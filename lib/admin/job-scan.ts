@@ -51,8 +51,10 @@ export async function getJob(key: string): Promise<JobMatch | null> {
 
 export async function saveJob(job: JobMatch) {
   const db = adminDb();
-  await db.set(jobKey(job.key), JSON.stringify(job));
-  await db.zadd("jobs", Date.parse(job.firstSeen), job.key);
+  const checks = job.applicationId ? [{kind:"get" as const,key:"merge:archive:" + job.applicationId,value:null}] : [];
+  if (!await db.compareWrite(checks, [
+    {kind:"set",key:jobKey(job.key),value:JSON.stringify(job)},
+    {kind:"index",key:"jobs",value:job.key,score:Date.parse(job.firstSeen)}])) throw Error("Application was archived.");
 }
 
 export type SourceReport = { name: string; ok: boolean; postings: number; matches: number; error?: string };

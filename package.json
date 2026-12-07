@@ -8,7 +8,7 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
-    "test": "tsx scripts/test-retrieval.ts && tsx scripts/test-admin.ts && tsx scripts/test-jobs.ts && tsx scripts/test-resume.ts && tsx scripts/test-eval.ts && tsx scripts/test-limits.ts",
+    "test": "tsx scripts/test-retrieval.ts && tsx scripts/test-admin.ts && tsx scripts/test-jobs.ts && tsx scripts/test-resume.ts && tsx scripts/test-eval.ts && tsx scripts/test-limits.ts && tsx scripts/test-merge.ts",
     "ask": "tsx --env-file=.env.local scripts/ask.ts",
     "eval": "tsx --env-file=.env.local --env-file=.env.braintrust scripts/eval/run.ts",
     "eval:canary": "tsx --env-file=.env.local scripts/eval/judge-canary.ts",

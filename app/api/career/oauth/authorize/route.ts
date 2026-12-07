@@ -1,7 +1,7 @@
 import { seedHostedCareerDemo } from "@/lib/career-agent/hosted";
 import { randomBytes } from "node:crypto";
 import { isAdmin } from "@/lib/admin/auth";
-import { authorizationParams, callback, noStore, oauthEnabled, origin, recruiterScope, requestedScope, scope, seal } from "@/lib/career-agent/oauth";
+import { authorizationParams, callback, noStore, oauthEnabled, origin, mergeScope, recruiterScope, requestedScope, scope, seal } from "@/lib/career-agent/oauth";
 
 const headers = {
   ...noStore,
@@ -22,7 +22,9 @@ export async function GET(req: Request) {
     return new Response('<h1>Sign in to Admin</h1><p><a href="/admin/login" target="_blank" rel="noopener noreferrer">Sign in in a new tab</a>, then return here and reload.</p>', { headers });
   }
   const real = requestedScope(parsed.data.scope) === recruiterScope;
-  const description = real
+  const description = requestedScope(parsed.data.scope) === mergeScope
+    ? "Allow ChatGPT to read tracker records and history metadata, preview merges, and apply exact merges you approve in Admin."
+    : real
     ? "Allow ChatGPT to submit recruiter email evidence to match real applications and queue stage proposals. Only Admin can apply a proposal. This connection expires after 30 days."
     : "Allow ChatGPT to read the synthetic Career Ops application and queue interview proposals. Only Admin can apply a proposal.";
   return new Response(`<h1>Connect Career Ops</h1><p>${description}</p><form method="post"><button>Authorize Career Ops</button></form>`, { headers });

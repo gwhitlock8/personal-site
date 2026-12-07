@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { adminDb } from "@/lib/admin/db";
-import { callback, challengeFor, clientId, noStore, oauthEnabled, resourceFor, recruiterScope, seal, unseal } from "@/lib/career-agent/oauth";
+import { callback, challengeFor, clientId, noStore, oauthEnabled, resourceFor, mergeScope, recruiterScope, seal, unseal } from "@/lib/career-agent/oauth";
 
 function oauthError(error: string) {
   return Response.json({ error }, { status: 400, headers: noStore });
@@ -17,12 +17,12 @@ export async function POST(req: Request) {
   if (fields.get("client_id") !== clientId) return oauthError("invalid_client");
   if (fields.get("grant_type") === "refresh_token") {
     const refresh = unseal(fields.get("refresh_token"));
-    if (refresh?.type !== "refresh" || (fields.has("resource") && fields.get("resource") !== resourceFor(recruiterScope))) {
+    if (refresh?.type !== "refresh" || (fields.has("resource") && fields.get("resource") !== resourceFor(refresh.permission))) {
       return oauthError("invalid_grant");
     }
     const remaining = Math.max(1, Math.ceil((refresh.exp - Date.now()) / 1000));
     if (await adminDb().incr(`career:oauth:used:${refresh.nonce}`, remaining) !== 1) return oauthError("invalid_grant");
-    return issue(recruiterScope, refresh.exp);
+    return issue(refresh.permission, refresh.exp);
   }
   const verifier = fields.get("code_verifier");
   if (fields.get("client_id") !== clientId || fields.get("redirect_uri") !== callback
@@ -36,12 +36,12 @@ export async function POST(req: Request) {
   return issue(code.permission, Date.now() + 30 * 86_400_000);
 }
 
-function issue(permission: "career:propose" | typeof recruiterScope, sessionExpiry: number) {
+function issue(permission: "career:propose" | typeof recruiterScope | typeof mergeScope, sessionExpiry: number) {
   const exp = Math.min(Date.now() + 3600_000, sessionExpiry);
   return Response.json({
     access_token: seal({ type: "access", nonce: randomBytes(32).toString("base64url"), exp, permission }),
     token_type: "Bearer", expires_in: Math.floor((exp - Date.now()) / 1000), scope: permission,
-    ...(permission === recruiterScope ? {
+    ...(permission !== "career:propose" ? {
       refresh_token: seal({ type: "refresh", nonce: randomBytes(32).toString("base64url"), exp: sessionExpiry, permission }),
     } : {}),
   }, { headers: noStore });

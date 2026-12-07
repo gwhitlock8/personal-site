@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireAdmin } from "@/lib/admin/auth";
+import { adminDb } from "@/lib/admin/db";
+import type { Item } from "@/lib/admin/pipeline";
 import { getItem, listEvents, listProposals } from "@/lib/admin/repo";
 import Proposals from "../../Proposals";
 import { getResume } from "@/lib/resume/store";
@@ -31,7 +33,19 @@ export default async function ItemPage({ params }: Props) {
   await requireAdmin();
   const { id } = await params;
   const item = await getItem(id);
-  if (!item) notFound();
+  const db = adminDb();
+  if (!item) {
+    const [receipt, raw] = await db.mget(["merge:archive:" + id,"item:" + id]);
+    if (!receipt || !raw) notFound();
+    const archive = JSON.parse(raw) as Item;
+    return <main className="max-w-2xl space-y-4">
+      <h1 className="text-2xl font-semibold">{archive.company} · {archive.role}</h1>
+      <p>Archived by an approved merge. <Link href={"/admin/review/merges/" + receipt}>View receipt</Link></p>
+      <pre className="whitespace-pre-wrap break-all">{JSON.stringify({record:archive, events:await listEvents(id),
+        resume:await getResume({kind:"app",id})},null,2)}</pre>
+    </main>;
+  }
+  const sources = await db.zrevAll("merge:sources:" + id);
   const [events, allProposals, tailored] = await Promise.all([listEvents(id), listProposals(), getResume({ kind: "app", id })]);
   const proposals = allProposals.filter((p) => p.itemId === id);
   const f = followUp(item);
@@ -57,6 +71,7 @@ export default async function ItemPage({ params }: Props) {
             </a>
           )}
         </p>
+        {sources.map(source => <Link className="block underline" key={source} href={"/admin/items/" + encodeURIComponent(source)}>Original merged record · {source}</Link>)}
         {f && <FollowUpBadge reason={f.reason} />}
 
         {proposals.length > 0 && (
