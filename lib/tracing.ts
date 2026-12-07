@@ -46,3 +46,36 @@ export function tracing(mode: TraceMode = "logs"): { callbacks: never[]; flush: 
     },
   };
 }
+
+/** Log tool outcomes and timing without tool arguments, records, or email content. */
+export async function traceCareerOperation<T>(
+  operation: string,
+  runId: string,
+  execute: () => Promise<T>,
+): Promise<T> {
+  const logger = getLogger();
+  if (!logger) return execute();
+  const span = logger.startSpan({ name: operation, event: { metadata: { runId } } });
+  try {
+    const result = await execute();
+    const status = result && typeof result === "object" && "status" in result ? result.status : "ok";
+    const event = result && typeof result === "object" ? result as Record<string, unknown> : {};
+    const stageBefore = typeof event.stageBefore === "string" ? event.stageBefore : undefined;
+    const stageAfter = typeof event.stageAfter === "string" ? event.stageAfter : undefined;
+    const proposedStage = typeof event.proposedStage === "string" ? event.proposedStage : undefined;
+    const relatedRunId = typeof event.runId === "string" && event.runId !== runId ? event.runId : undefined;
+    const counts = typeof event.scanned === "number" && typeof event.eligible === "number"
+      ? { scanned: event.scanned, eligible: event.eligible } : {};
+    span.log({ output: { status, stageBefore, stageAfter, proposedStage, relatedRunId, ...counts } });
+    return result;
+  } catch (error) {
+    span.log({ error: "career operation failed" });
+    throw error;
+  } finally {
+    span.end();
+  }
+}
+
+export async function flushCareerTracing() {
+  if (getLogger()) await flush();
+}

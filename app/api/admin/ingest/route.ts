@@ -1,3 +1,5 @@
+import { after } from "next/server";
+import { flushCareerTracing } from "@/lib/tracing";
 import { z } from "zod";
 import { budgetedClassify, ingestEmail, RateLimited, type IngestOutcome } from "@/lib/admin/ingest";
 import { trackedThreads } from "@/lib/admin/repo";
@@ -69,5 +71,6 @@ export async function POST(req: Request) {
       results.push({ messageId: m.messageId, outcome: "error" }); // not marked seen, so the next run retries it
     }
   }
+  after(flushCareerTracing);
   return Response.json({ results });
 }

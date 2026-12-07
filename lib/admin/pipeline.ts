@@ -125,6 +125,7 @@ export type EmailRef = {
  * - new-opportunity: the email matched nothing; create an Opportunity from it
  */
 export type ProposedChange = {
+  careerRunId?: string;
   id: string;
   createdAt: string;
   kind: "stage" | "attach" | "new-opportunity";

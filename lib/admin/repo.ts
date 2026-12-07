@@ -79,10 +79,16 @@ export async function trackedThreads(): Promise<string[]> {
   return adminDb().zrevAll("threads");
 }
 
-export async function saveProposal(p: ProposedChange) {
+export async function saveProposal(p: ProposedChange, options?: { ifAbsent?: boolean }) {
   const db = adminDb();
-  await db.set(`proposal:${p.id}`, JSON.stringify(p));
+  const key = `proposal:${p.id}`;
+  if (options?.ifAbsent) {
+    if (!(await db.setIfAbsent(key, JSON.stringify(p)))) return false;
+  } else {
+    await db.set(key, JSON.stringify(p));
+  }
   await db.zadd("proposals", Date.parse(p.createdAt), p.id);
+  return true;
 }
 export async function getProposal(id: string): Promise<ProposedChange | null> {
   const raw = await adminDb().get(`proposal:${id}`);

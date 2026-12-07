@@ -1,11 +1,12 @@
+import { randomUUID } from "node:crypto";
+import { traceCareerOperation } from "../tracing";
 import { classifyEmail, type Classification, type Classifier } from "./classify";
-import { isForwardMove, matchEmail } from "./matching";
+import { matchEmail } from "./matching";
 import {
   addEvent,
   getItem,
   linkThread,
   listItems,
-  listProposals,
   markSeen,
   newId,
   saveItem,
@@ -14,6 +15,7 @@ import {
   threadItem,
   wasSeen,
 } from "./repo";
+import { queueStageProposal } from "./stage-proposal";
 import { isStage, type Application, type EmailRef, type Item, type Stage } from "./pipeline";
 
 // What happens to one email from the Gmail script:
@@ -52,19 +54,14 @@ const suggested = (c: Classification): Stage | undefined => (c.stage !== "none" 
 
 /** Proposes a Stage change if it moves forward and isn't already pending. */
 export async function proposeStage(item: Item, email: EmailRef, stage: Stage | undefined, reason: string) {
-  if (item.kind !== "application" || !stage || !isForwardMove(item.stage, stage)) return false;
-  const pending = await listProposals();
-  if (pending.some((p) => p.kind === "stage" && p.itemId === item.id && p.stage === stage)) return false;
-  await saveProposal({
-    id: newId(),
-    createdAt: new Date().toISOString(),
-    kind: "stage",
-    itemId: item.id,
-    stage,
-    email,
-    reason,
-  });
-  return true;
+  if (item.kind !== "application" || !stage) return false;
+  const runId = randomUUID();
+  const proposal = await traceCareerOperation("career.hosted.gmail_stage_proposal", runId, async () => ({
+    ...(await queueStageProposal(item, email, stage, reason, runId)),
+    stageBefore: item.stage,
+    proposedStage: stage,
+  }));
+  return proposal.status === "pending-review";
 }
 
 const proposeStageIfNeeded = (item: Item, email: EmailRef, c: Classification) =>

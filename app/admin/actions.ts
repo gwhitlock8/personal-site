@@ -1,5 +1,7 @@
 "use server";
 
+import { after } from "next/server";
+import { flushCareerTracing, traceCareerOperation } from "@/lib/tracing";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { runFit } from "@/lib/chains";
@@ -8,7 +10,7 @@ import { attemptLogin, clientIp, logout, requireAdmin } from "@/lib/admin/auth";
 import { AdminStoreNotConfigured } from "@/lib/admin/db";
 import { addEvent, deleteItem, getItem, getProposal, linkThread, listProposals, newId, removeProposal, saveItem } from "@/lib/admin/repo";
 import { logEmail, proposeStage } from "@/lib/admin/ingest";
-import { isForwardMove } from "@/lib/admin/matching";
+import { applyStageProposal } from "@/lib/admin/stage-approval";
 import { isStage, type Application, type Opportunity } from "@/lib/admin/pipeline";
 
 const MIN_JD = 200;
@@ -226,12 +228,20 @@ export async function approveProposal(id: string, form: FormData) {
   const p = await getProposal(id);
   if (!p) return;
 
-  if (p.kind === "stage" && p.itemId && p.stage) {
-    const item = await getItem(p.itemId);
-    if (item?.kind === "application" && isForwardMove(item.stage, p.stage)) {
-      const from = item.stage;
-      item.stage = p.stage;
-      await addEvent(item, "stage-change", `${from} → ${p.stage} (from an email: ${p.reason})`, p.email.link);
+  if (p.kind === "stage") {
+    if (p.careerRunId) {
+      await traceCareerOperation("career.hosted.admin_approval", p.careerRunId, async () => {
+        const before = p.itemId ? await getItem(p.itemId) : null;
+        const applied = await applyStageProposal(p);
+        return {
+          status: applied ? "approved-and-applied" : "approved-no-change",
+          stageBefore: before?.kind === "application" ? before.stage : undefined,
+          stageAfter: applied ? p.stage : undefined,
+        };
+      });
+      after(flushCareerTracing);
+    } else {
+      await applyStageProposal(p);
     }
   }
 
@@ -271,6 +281,15 @@ export async function approveProposal(id: string, form: FormData) {
 
 export async function dismissProposal(id: string) {
   await requireAdmin();
-  await removeProposal(id);
+  const proposal = await getProposal(id);
+  if (proposal?.careerRunId) {
+    await traceCareerOperation("career.hosted.admin_dismissal", proposal.careerRunId, async () => {
+      await removeProposal(id);
+      return { status: "dismissed" };
+    });
+    after(flushCareerTracing);
+  } else {
+    await removeProposal(id);
+  }
   revalidatePath("/admin", "layout");
 }

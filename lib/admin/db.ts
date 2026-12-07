@@ -16,6 +16,7 @@ export interface AdminKV {
   get(key: string): Promise<string | null>;
   mget(keys: string[]): Promise<(string | null)[]>;
   set(key: string, value: string, ttlSec?: number): Promise<void>;
+  setIfAbsent(key: string, value: string): Promise<boolean>;
   del(key: string): Promise<void>;
   incr(key: string, ttlSec?: number): Promise<number>;
   zadd(key: string, score: number, member: string): Promise<void>;
@@ -41,6 +42,7 @@ function upstash(url: string, token: string): AdminKV {
       if (ttl) await r.set(k, v, { ex: ttl });
       else await r.set(k, v);
     },
+    setIfAbsent: async (k, v) => (await r.set(k, v, { nx: true })) !== null,
     del: async (k) => {
       await r.del(k);
     },
@@ -78,6 +80,11 @@ function memory(): AdminKV {
     set: async (k, v, ttl) => {
       kv.set(k, { v, exp: ttl ? Date.now() + ttl * 1000 : undefined });
     },
+    setIfAbsent: async (k, v) => {
+      if (live(k) !== null) return false;
+      kv.set(k, { v });
+      return true;
+    },
     del: async (k) => {
       kv.delete(k);
       zsets.delete(k);
@@ -112,6 +119,7 @@ function prefixed(kv: AdminKV, prefix: string): AdminKV {
     get: (k) => kv.get(p(k)),
     mget: (keys) => kv.mget(keys.map(p)),
     set: (k, v, ttl) => kv.set(p(k), v, ttl),
+    setIfAbsent: (k, v) => kv.setIfAbsent(p(k), v),
     del: (k) => kv.del(p(k)),
     incr: (k, ttl) => kv.incr(p(k), ttl),
     zadd: (k, score, member) => kv.zadd(p(k), score, member),
