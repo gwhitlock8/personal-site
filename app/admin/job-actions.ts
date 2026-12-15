@@ -132,12 +132,16 @@ export async function toggleFde(id: string) {
   refresh();
 }
 
-export async function setCompanyPaused(id: string, paused: boolean) {
+export async function setCompanyPaused(form: FormData) {
   await requireAdmin();
+  const id = form.get("id");
+  const paused = form.get("paused") === "true";
   const list = await getWatchlist();
   const company = list.find((c) => c.id === id);
-  if (!company || Boolean(company.paused) === paused) return;
-  company.paused = paused || undefined;
-  await saveWatchlist(list);
+  if (company && Boolean(company.paused) !== paused) {
+    company.paused = paused || undefined;
+    await saveWatchlist(list);
+  }
   refresh();
+  redirect("/admin/watchlist");
 }

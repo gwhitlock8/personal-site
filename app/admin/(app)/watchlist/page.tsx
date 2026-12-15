@@ -78,7 +78,9 @@ export default async function WatchlistPage({ searchParams }: { searchParams: Pr
                 </form>
               </td>
               <td className="py-2">
-                <form action={setCompanyPaused.bind(null, c.id, !c.paused)}>
+                <form action={setCompanyPaused}>
+                  <input type="hidden" name="id" value={c.id} />
+                  <input type="hidden" name="paused" value={String(!c.paused)} />
                   <span className="mr-2 text-slate">{c.paused ? "Paused" : "Active"}</span>
                   <button className="text-slate hover:text-ink hover:underline">{c.paused ? "Resume" : "Pause"}</button>
                 </form>
