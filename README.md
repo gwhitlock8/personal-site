@@ -113,6 +113,15 @@ Each weekday around 7:30 a.m. Central, the same Apps Script fetches the Digest f
 
 Setup: paste the updated `scripts/gmail-sync.gs` into the Apps Script project and run `installDigestTrigger` once. `previewDigest` shows today's Digest in the log without sending it.
 
+Optional: avoid outreach reminders while a verified interview is booked. Enable the [Advanced Calendar service](https://developers.google.com/apps-script/advanced/calendar) with Calendar events read-only access and set `DIGEST_INTERVIEW_BINDINGS` in **Script Properties** (not in this repository) to a JSON array of up to 20 records as shown below.
+
+```json
+[{"applicationId":"example-application-id","iCalUID":"example-invitation@example.com"}]
+```
+
+Use the event's [iCalendar UID](https://developers.google.com/workspace/calendar/api/v3/reference/events/list), not the Calendar UI URL or Google event ID. Copy the application ID from the end of its tracker URL (/admin/items/<application-id>) and verify the invitation belongs to that exact requisition before adding a binding. The script reads the latest nonrecurring version on the primary calendar; only an explicit accepted RSVP on a confirmed timed invitation pauses reminders until its end. Unverified, contradictory, cancelled, or declined events do not suppress reminders. If a recruiter creates a new invitation with a different UID, remove or replace the old binding. The private digest endpoint receives the application ID and interview times. The digest filters reminders without writing to the tracker. Without bindings the original GET digest still works. Deploy the digest endpoint before updating the script, then run `previewDigest` (not `sendDigest`) to check the output. Don't reset the ingest cursor as part of this change.
+
+
 ### Job Matches
 
 `/admin/jobs` lists open SE and presales roles in Austin or remote in the US, each with a Fit Check score. Sources:

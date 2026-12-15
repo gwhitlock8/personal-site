@@ -45,12 +45,24 @@ export function newJobMatches(jobs: JobMatch[], now = new Date()): JobMatch[] {
     .sort((a, b) => (b.fitScore ?? -1) - (a.fitScore ?? -1) || b.firstSeen.localeCompare(a.firstSeen));
 }
 
-const jobLine = (j: JobMatch) => `${j.company} · ${j.title}${j.location ? ` (${j.location})` : ""}${j.fitScore !== undefined ? `, fit ${j.fitScore}%` : ""}`;
+function jobLine(j: JobMatch) {
+  const locations = [...new Set((j.locations ?? []).map((location) => location.trim()).filter(Boolean))];
+  const label = locations.length ? locations.join(" / ") : j.location;
+  return `${j.company} · ${j.title}${label ? ` (${label})` : ""}${j.fitScore !== undefined ? `, fit ${j.fitScore}%` : ""}`;
+}
 
-export function buildDigest(items: Item[], proposals: ProposedChange[], baseUrl: string, now = new Date(), jobs: JobMatch[] = []): Digest {
+export type VerifiedInterview = { applicationId: string; start: string; end: string };
+
+export function buildDigest(items: Item[], proposals: ProposedChange[], baseUrl: string, now = new Date(), jobs: JobMatch[] = [], interviews: VerifiedInterview[] = []): Digest {
   const base = baseUrl.replace(/\/$/, "");
   const byId = new Map(items.map((i) => [i.id, i]));
+  const booked = new Set(interviews.filter((interview) => {
+    const start = Date.parse(interview.start);
+    const end = Date.parse(interview.end);
+    return end > start && end > now.getTime();
+  }).map((interview) => interview.applicationId));
   const due = items
+    .filter((item) => item.kind !== "application" || !booked.has(item.id))
     .map((item) => ({ item, f: followUp(item, now) }))
     .filter((x): x is { item: Item; f: FollowUp } => x.f !== null)
     .sort((a, b) => urgency(a.item, a.f) - urgency(b.item, b.f) || a.item.lastEventAt.localeCompare(b.item.lastEventAt));

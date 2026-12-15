@@ -208,6 +208,70 @@ function resetCursor() {
 
 var DIGEST_TZ = 'America/Chicago';
 
+// Optional allowlist, configured and identity-checked by the tracker owner.
+// Read only the owner-specified invitation on the primary calendar. Never send
+// event IDs, descriptions, attendees, contact info, or meeting URLs to the site.
+function digestInterviews_() {
+  var raw = props_().getProperty('DIGEST_INTERVIEW_BINDINGS');
+  if (!raw) return [];
+  if (typeof Calendar === 'undefined') {
+    Logger.log('Digest calendar evidence unavailable: Advanced Calendar service is disabled.');
+    return [];
+  }
+  var bindings;
+  try { bindings = JSON.parse(raw); } catch (_) { bindings = null; }
+  if (!Array.isArray(bindings) || bindings.length > 20) {
+    Logger.log('Digest calendar evidence unavailable: invalid binding list.');
+    return [];
+  }
+  var seen = Object.create(null);
+  bindings.forEach(function (b) {
+    if (b && typeof b.iCalUID === 'string' && b.iCalUID.trim()) seen[b.iCalUID] = (seen[b.iCalUID] || 0) + 1;
+  });
+  return bindings.reduce(function (result, b) {
+    if (!b || typeof b.iCalUID !== 'string' || seen[b.iCalUID] !== 1 ||
+        typeof b.applicationId !== 'string' || !b.applicationId.trim() || b.applicationId.trim().length > 160) return result;
+    try {
+      var page = Calendar.Events.list('primary', {
+        iCalUID: b.iCalUID,
+        showDeleted: true,
+        maxResults: 20,
+        fields: 'nextPageToken,items(iCalUID,status,sequence,updated,recurrence,recurringEventId,start(dateTime),end(dateTime),attendees(self,responseStatus))'
+      });
+      var events = page.items || [];
+      // Don't treat a truncated response, recurring series, mixed identity, or
+      // unversioned cancellation as a verified accepted interview.
+      if (page.nextPageToken || !events.length || events.some(function (e) {
+        return e.iCalUID !== b.iCalUID || e.recurrence || e.recurringEventId || !Number.isFinite(Date.parse(e.updated));
+      })) return result;
+      function revision(a, b) {
+        return (b.sequence || 0) - (a.sequence || 0) || Date.parse(b.updated) - Date.parse(a.updated);
+      }
+      events.sort(revision);
+      if (events.length > 1 && revision(events[0], events[1]) === 0) return result;
+      var event = events[0];
+      var self = (event.attendees || []).filter(function (a) { return a.self === true; });
+      var start = event.start && event.start.dateTime;
+      var end = event.end && event.end.dateTime;
+      var offset = /(?:Z|[+-]\d{2}:\d{2})$/;
+      if (event.status === 'confirmed' && self.length === 1 && self[0].responseStatus === 'accepted' &&
+          start && end && offset.test(start) && offset.test(end) && Date.parse(end) > Date.parse(start)) {
+        result.push({ applicationId: b.applicationId.trim(), start: start, end: end });
+      }
+    } catch (_) {
+      Logger.log('Digest could not verify one configured interview; no reminder suppressed for that binding.');
+    }
+    return result;
+  }, []);
+}
+
+function fetchDigest_() {
+  var interviews = digestInterviews_();
+  if (!interviews.length) return request_('get', null, '/api/admin/digest');
+  return request_('post', { interviews: interviews }, '/api/admin/digest');
+}
+
+
 /** Run once by hand: schedules sendDigest daily near 7:30 a.m. Central (it skips weekends itself). */
 function installDigestTrigger() {
   ScriptApp.getProjectTriggers().forEach(function (t) {
@@ -228,7 +292,7 @@ function sendDigest() {
   var today = Utilities.formatDate(now, DIGEST_TZ, 'yyyy-MM-dd');
   if (props_().getProperty('DIGEST_SENT_ON') === today) return;
 
-  var digest = request_('get', null, '/api/admin/digest');
+  var digest = fetchDigest_();
   if (!digest.send) {
     Logger.log('Quiet day: nothing due and nothing to review, so no Digest.');
     return;
@@ -243,7 +307,7 @@ function sendDigest() {
 
 /** Run by hand to see today's Digest in the log without sending it. */
 function previewDigest() {
-  var digest = request_('get', null, '/api/admin/digest');
+  var digest = fetchDigest_();
   if (!digest.send) {
     Logger.log('Quiet day: no Digest would be sent.');
     return;

@@ -189,15 +189,20 @@ ok("tick: scans at most once a day", () => {
 });
 
 // Next day: ashby:4 is gone from the board -> closed; nothing else changes.
-const fetchers2 = { ...fetchers1, board: async (c: WatchlistCompany) => (c.board === "broken" ? Promise.reject(new Error("still down")) : [post("ashby:1")]) };
+const fetchers2 = { ...fetchers1, board: async (c: WatchlistCompany) => (c.board === "broken" ? Promise.reject(new Error("still down")) : [post("ashby:1", { locations: ["San Francisco", "Austin", "New York City"] })]) };
 const tomorrow = new Date(Date.now() + 21 * 3_600_000);
 const r3 = await scan.jobTick({ fetchers: fetchers2, now: tomorrow, fit: async () => ({ fit: { summary: "", matches: [], gaps: [] } }), maxFits: 0 });
 const closed = await scan.getJob("ashby:4");
+const rescannedJob = await scan.getJob("ashby:1");
 ok("scan: a role that left its board is closed; repeats are not new", () => {
   assert.ok(r3.scanned);
   assert.equal(r3.report!.newMatches, 0);
   assert.ok(closed!.closedAt);
   assert.ok(!scan.needsFit(closed!));
+  const refreshed = rescannedJob;
+  assert.equal(refreshed?.location, "San Francisco");
+  assert.deepEqual(refreshed?.locations, ["San Francisco", "Austin", "New York City"]);
+  assert.equal(refreshed?.firstSeen, jobs1.find((j) => j.key === "ashby:1")?.firstSeen);
 });
 
 // ---- Fit Checks ----
@@ -257,6 +262,9 @@ ok("Digest: new Job Matches since the last weekday Digest, best fit first", () =
   assert.ok(d.text.indexOf("Glean") < d.text.indexOf("Hex"));
   assert.ok(d.text.includes("Glean · Sales Engineer (Remote - US), fit 90%"));
   assert.ok(d.html.includes("https://example.com/admin/jobs"));
+  const multi = buildDigest([], [], "https://example.com", tue, [{ ...base, location: "San Francisco", locations: ["San Francisco", "Austin", "New York City", "Austin"] }]);
+  assert.match(multi.text, /San Francisco \/ Austin \/ New York City\)/);
+  assert.match(multi.html, /San Francisco \/ Austin \/ New York City\)/);
   assert.equal(d.counts.jobMatches, 2);
 });
 

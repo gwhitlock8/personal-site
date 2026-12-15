@@ -135,6 +135,11 @@ export async function scanJobs(now = new Date(), fetchers: Fetchers = liveFetche
         seen.add(known.key);
         known.lastSeen = iso;
         delete known.closedAt;
+        // A secondary source can share the URL but have less complete metadata.
+        if (p.key === known.key) {
+          known.locations = p.locations;
+          known.location = p.locations[0] ?? (p.remote ? "Remote" : "");
+        }
         await saveJob(known);
         continue;
       }

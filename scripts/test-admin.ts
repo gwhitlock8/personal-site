@@ -3,6 +3,8 @@
 //   npm test
 
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { runInNewContext } from "node:vm";
 import { base32Decode, base32Encode, hotp, newTotpSecret, totpCounter, verifyTotp } from "../lib/admin/totp";
 import { hashPassword, signSession, verifyPassword, verifySession } from "../lib/admin/crypto";
 import { businessDaysBetween, followUp, type Application, type Opportunity } from "../lib/admin/pipeline";
@@ -251,6 +253,116 @@ ok("Digest: subject, ordering, links, escaping", () => {
   assert.ok(d.text.includes("Demo AI · Solutions Engineer: move to Final"));
   assert.ok(d.html.includes("Stale &lt;Co&gt; &amp; Sons") && !d.html.includes("<Co>"));
   assert.ok(d.text.includes("4 active Applications (3 Applied, 1 Demo), 0 open Opportunities."));
+});
+
+const friday = new Date("2026-12-11T13:37:00Z");
+const dueScreen = { ...app("Recruiter Screen", "2026-12-07T16:30:00Z"), id: "booked", company: "Example Analytics", role: "Solutions Engineer" };
+const confirmed = { applicationId: dueScreen.id, start: "2026-12-15T10:30:00-06:00", end: "2026-12-15T11:00:00-06:00" };
+
+ok("Digest: exact accepted-booking evidence pauses outreach without changing stage", () => {
+  const before = structuredClone(dueScreen);
+  const build = (evidence = [confirmed], items: Application[] = [dueScreen], at = friday) =>
+    buildDigest(items, [], "https://example.com", at, [], evidence);
+  assert.equal(build().counts.followUps, 0);
+  assert.equal(build().send, false);
+  assert.equal(build([]).counts.followUps, 1);
+  assert.equal(build([{ ...confirmed, applicationId: "unknown-application" }]).counts.followUps, 1);
+  const other = { ...dueScreen, id: "different-requisition" };
+  const digest = build([confirmed], [dueScreen, other]);
+  assert.equal(digest.counts.followUps, 1);
+  assert.match(digest.text, /\/admin\/items\/different-requisition/);
+  assert.doesNotMatch(digest.text, /\/admin\/items\/booked/);
+  assert.equal(build([confirmed], [dueScreen], new Date(confirmed.end)).counts.followUps, 1);
+  assert.deepEqual(dueScreen, before);
+});
+
+ok("Digest: an interview attached to a closed requisition never suppresses another requisition", () => {
+  const original: Application = { ...dueScreen, stage: "Withdrawn" };
+  const other: Application = { ...dueScreen, id: "another-requisition" };
+  const evidence = confirmed;
+  const digest = buildDigest([original, other], [], "https://example.com", friday, [], [evidence]);
+  assert.equal(digest.counts.followUps, 1);
+});
+
+ok("Digest: a recent receipt keeps Technical quiet and Withdrawn never chases", () => {
+  assert.equal(buildDigest([
+    app("Technical", "2026-12-09T14:54:00Z"),
+    { ...app("Withdrawn", "2026-12-02T14:00:00Z"), id: "withdrawn" },
+  ], [], "https://example.com", friday).send, false);
+});
+
+ok("Apps Script preview: latest accepted revision only, no Calendar identifiers or email sends", () => {
+  const uid = "test-calendar-event@example.com";
+  const booked = {
+    iCalUID: uid, status: "confirmed", sequence: 2, updated: "2026-12-08T14:30:00Z",
+    start: { dateTime: confirmed.start }, end: { dateTime: confirmed.end },
+    attendees: [{ self: true, responseStatus: "accepted", email: "private@example.com" }],
+    description: "Private", hangoutLink: "https://example.com/private",
+  };
+  const old = { ...booked, sequence: 1, start: { dateTime: "2026-12-22T10:30:00-06:00" }, end: { dateTime: "2026-12-22T11:00:00-06:00" } };
+  const binding = { applicationId: confirmed.applicationId, iCalUID: uid };
+  const script = readFileSync(new URL("./gmail-sync.gs", import.meta.url), "utf8");
+  function preview(events: unknown[], bindings = [binding]) {
+    const calls: Array<{ method: string; body: string | undefined }> = [];
+    runInNewContext(script + "\npreviewDigest();", {
+      PropertiesService: { getScriptProperties: () => ({ getProperty: (key: string) => ({
+        INGEST_SECRET: "offline-only", SITE_URL: "https://example.com", DIGEST_INTERVIEW_BINDINGS: JSON.stringify(bindings),
+      })[key], setProperty: () => assert.fail("preview wrote a property") }) },
+      Calendar: { Events: { list: (calendar: string, query: { showDeleted: boolean; iCalUID: string }) => {
+        assert.equal(calendar, "primary");
+        assert.equal(query.showDeleted, true);
+        assert.equal(query.iCalUID, uid);
+        return { items: events };
+      } } },
+      UrlFetchApp: { fetch: (url: string, options: { method: string; payload?: string }) => {
+        assert.equal(url, "https://example.com/api/admin/digest");
+        calls.push({ method: options.method, body: options.payload });
+        return { getResponseCode: () => 200, getContentText: () => '{"send":false}' };
+      } },
+      Logger: { log() {} },
+      GmailApp: { sendEmail: () => assert.fail("preview sent email") },
+    });
+    return calls;
+  }
+  assert.deepEqual(preview([old, booked]), [{ method: "post", body: JSON.stringify({ interviews: [confirmed] }) }]);
+  assert.deepEqual(preview([old, booked, { ...booked, status: "cancelled", updated: "2026-12-08T14:31:00Z" }]), [{ method: "get", body: undefined }]);
+  assert.deepEqual(preview([old, { ...booked, attendees: [{ self: true, responseStatus: "needsAction" }] }]), [{ method: "get", body: undefined }]);
+  assert.deepEqual(preview([booked], [binding, { ...binding, applicationId: "different-requisition" }]), [{ method: "get", body: undefined }]);
+});
+
+// Use the actual route with the in-memory admin store, not production data.
+const digestRoute = await import("../app/api/admin/digest/route");
+process.env.ADMIN_INGEST_SECRET = "offline-digest-test-only".padEnd(40, "-");
+const dueRouteApplication = { ...dueScreen, lastEventAt: new Date(Date.now() - 14 * 86_400_000).toISOString() };
+await repo.saveItem(dueRouteApplication);
+const auth = { Authorization: `Bearer ${process.env.ADMIN_INGEST_SECRET}` };
+const digestUrl = "https://example.com/api/admin/digest";
+const futureStart = new Date(Date.now() + 7 * 86_400_000);
+const routeEvidence = { ...confirmed, start: futureStart.toISOString(), end: new Date(+futureStart + 1_800_000).toISOString() };
+const request = (body: unknown, headers: Record<string, string> = auth) =>
+  new Request(digestUrl, { method: "POST", headers, body: JSON.stringify(body) });
+const original = await digestRoute.GET(new Request(digestUrl, { headers: auth }));
+const preview = await digestRoute.POST(request({ interviews: [routeEvidence] }));
+const malformed = await digestRoute.POST(request({ interviews: [{ ...routeEvidence, start: "2026-12-15T10:30:00" }] }));
+const noAuth = await digestRoute.POST(request({ interviews: [routeEvidence] }, {}));
+const legacyEvidence = await digestRoute.POST(request({ interviews: [{
+  company: dueScreen.company, role: dueScreen.role, start: routeEvidence.start, end: routeEvidence.end,
+}] }));
+const beforeResult = await original.json();
+const previewResult = await preview.json();
+const readBack = await repo.getItem(dueScreen.id);
+
+ok("Digest route: authenticated preview is read-only; invalid or anonymous evidence is rejected", () => {
+  assert.equal(original.status, 200);
+  assert.equal(preview.status, 200);
+  assert.match(beforeResult.text, /Example Analytics · Solutions Engineer:/);
+  assert.doesNotMatch(previewResult.text ?? "", /Example Analytics · Solutions Engineer:/);
+  assert.equal(previewResult.counts.followUps, beforeResult.counts.followUps - 1);
+  assert.equal(malformed.status, 400);
+  assert.equal(noAuth.status, 401);
+  assert.equal(legacyEvidence.status, 400);
+  assert.equal(preview.headers.get("cache-control"), "private, no-store");
+  assert.deepEqual(readBack, dueRouteApplication);
 });
 
 console.log("\nAll admin tests passed.");
