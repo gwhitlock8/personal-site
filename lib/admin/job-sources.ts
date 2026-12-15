@@ -14,9 +14,21 @@ const DESC_MAX = 12_000;
 const TIMEOUT = 15_000;
 const clip = (s: string) => s.slice(0, DESC_MAX);
 
+class SourceHttpError extends Error {
+  constructor(readonly status: number, url: string) {
+    super(`${status} from ${new URL(url).hostname}`);
+  }
+}
+
+export class BoardUnavailable extends Error {
+  constructor() {
+    super("Board unavailable (404). Check the saved URL in Watchlist.");
+  }
+}
+
 async function getJson(url: string, init?: RequestInit): Promise<unknown> {
   const res = await fetch(url, { ...init, signal: AbortSignal.timeout(TIMEOUT), headers: { "user-agent": "gavinwhitlock.com job tracker", ...(init?.headers ?? {}) } });
-  if (!res.ok) throw new Error(`${res.status} from ${new URL(url).hostname}`);
+  if (!res.ok) throw new SourceHttpError(res.status, url);
   return res.json();
 }
 
@@ -102,9 +114,22 @@ export function parseLever(data: unknown, c: WatchlistCompany): Posting[] {
 
 export async function fetchBoard(c: WatchlistCompany): Promise<Posting[]> {
   const b = encodeURIComponent(c.board);
-  if (c.ats === "ashby") return parseAshby(await getJson(`https://api.ashbyhq.com/posting-api/job-board/${b}`), c);
-  if (c.ats === "greenhouse") return parseGreenhouse(await getJson(`https://boards-api.greenhouse.io/v1/boards/${b}/jobs?content=true`), c);
-  return parseLever(await getJson(`https://api.lever.co/v0/postings/${b}?mode=json`), c);
+  const url = {
+    ashby: `https://api.ashbyhq.com/posting-api/job-board/${b}`,
+    greenhouse: `https://boards-api.greenhouse.io/v1/boards/${b}/jobs?content=true`,
+    lever: `https://api.lever.co/v0/postings/${b}?mode=json`,
+  }[c.ats];
+  const data = await getJson(url).catch((err: unknown) => {
+    if (err instanceof SourceHttpError && err.status === 404) throw new BoardUnavailable();
+    throw err;
+  });
+
+  if (c.ats === "lever" && Array.isArray(data)) return parseLever(data, c);
+  if (data && typeof data === "object" && "jobs" in data && Array.isArray(data.jobs)) {
+    if (c.ats === "ashby") return parseAshby(data, c);
+    if (c.ats === "greenhouse") return parseGreenhouse(data, c);
+  }
+  throw new Error("The job board returned an unexpected response.");
 }
 
 export function boardUrl(c: Pick<WatchlistCompany, "ats" | "board">): string {

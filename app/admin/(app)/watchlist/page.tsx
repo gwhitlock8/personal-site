@@ -1,7 +1,7 @@
 import { getWatchlist } from "@/lib/admin/job-scan";
 import { requireAdmin } from "@/lib/admin/auth";
 import { boardUrl } from "@/lib/admin/job-sources";
-import { addCompany, removeCompany, toggleFde } from "../../job-actions";
+import { addCompany, removeCompany, setCompanyPaused, toggleFde } from "../../job-actions";
 import { button, field, label } from "../ui";
 
 const ATS_NAME = { ashby: "Ashby", greenhouse: "Greenhouse", lever: "Lever" } as const;
@@ -45,9 +45,11 @@ export default async function WatchlistPage({ searchParams }: { searchParams: Pr
       {sp.added && <p className="mt-3 rounded-md bg-emerald-50 px-3 py-2 text-sm text-emerald-900">Added {sp.added}: {sp.count} open roles on its board. It&apos;s included from the next scan.</p>}
       {sp.error === "input" && <p className="mt-3 rounded-md bg-rose-50 px-3 py-2 text-sm text-rose-900">Enter a company name and an Ashby, Greenhouse or Lever board URL.</p>}
       {sp.error === "duplicate" && <p className="mt-3 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">That board is already on the Watchlist.</p>}
-      {sp.error === "board" && (
+      {(sp.error === "board" || sp.error === "not-found") && (
         <p className="mt-3 rounded-md bg-rose-50 px-3 py-2 text-sm text-rose-900">
-          No job board found at {sp.tried}. Check the board name in the company&apos;s careers page URL.
+          {sp.error === "not-found"
+            ? <>Board unavailable (404) at {sp.tried}. Check the URL on the company&apos;s careers page.</>
+            : <>Couldn&apos;t verify the board at {sp.tried}. Check the URL or try again later.</>}
         </p>
       )}
 
@@ -57,6 +59,7 @@ export default async function WatchlistPage({ searchParams }: { searchParams: Pr
             <th className="py-2 font-semibold">Company</th>
             <th className="py-2 font-semibold">Board</th>
             <th className="py-2 font-semibold">FDE is presales</th>
+            <th className="py-2 font-semibold">Scanning</th>
             <th className="py-2" />
           </tr>
         </thead>
@@ -72,6 +75,12 @@ export default async function WatchlistPage({ searchParams }: { searchParams: Pr
               <td className="py-2">
                 <form action={toggleFde.bind(null, c.id)}>
                   <button className="text-slate underline-offset-2 hover:text-ink hover:underline">{c.fdeIsPresales ? "Yes" : "No"}</button>
+                </form>
+              </td>
+              <td className="py-2">
+                <form action={setCompanyPaused.bind(null, c.id, !c.paused)}>
+                  <span className="mr-2 text-slate">{c.paused ? "Paused" : "Active"}</span>
+                  <button className="text-slate hover:text-ink hover:underline">{c.paused ? "Resume" : "Pause"}</button>
                 </form>
               </td>
               <td className="py-2 text-right">

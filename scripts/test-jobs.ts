@@ -5,7 +5,7 @@
 
 import assert from "node:assert/strict";
 import { fitScore, htmlToText, parseBoardInput, locationQualifies, normalizeUrl, postingQualifies, titleQualifies, titleTerritoryElsewhere, type Posting, type WatchlistCompany } from "../lib/admin/jobs";
-import { parseAshby, parseGreenhouse, parseHnComment, parseLever, parseNotionBoard } from "../lib/admin/job-sources";
+import { BoardUnavailable, fetchBoard, parseAshby, parseGreenhouse, parseHnComment, parseLever, parseNotionBoard } from "../lib/admin/job-sources";
 
 function ok(name: string, fn: () => void) {
   fn();
@@ -81,6 +81,9 @@ ok("Watchlist: board from a pasted URL or name", () => {
   assert.equal(parseBoardInput("https://careers.acme.com/jobs"), null);
   assert.equal(parseBoardInput("langchain"), null);
   assert.equal(parseBoardInput("bad name", "ashby"), null);
+  assert.equal(parseBoardInput("https://api.ashbyhq.com/posting-api/job-board/cursor"), null);
+  assert.equal(parseBoardInput("https://jobs.ashbyhq.com/acme%ZZ"), null);
+  assert.equal(parseBoardInput("https://jobs.ashbyhq.com/acme%2Fother"), null);
 });
 
 // ---- Parsers ----
@@ -152,9 +155,23 @@ const { RateLimited } = await import("../lib/admin/ingest");
 const longJd = "We need a solutions engineer who runs discovery, builds demos and owns the technical win. ".repeat(5);
 const post = (key: string, over: Partial<Posting> = {}): Posting => ({ key, source: "ashby", company: "Rox", title: "Solutions Engineer", locations: ["Austin"], remote: false, url: `https://jobs.ashbyhq.com/rox/${key}`, description: longJd, watchlistId: "ashby:Rox-Data-Corp", ...over });
 
-await scan.saveWatchlist([{ id: "ashby:Rox-Data-Corp", name: "Rox", ats: "ashby", board: "Rox-Data-Corp" }, { id: "greenhouse:broken", name: "Broken", ats: "greenhouse", board: "broken" }]);
+await scan.saveWatchlist([{ id: "ashby:Rox-Data-Corp", name: "Rox", ats: "ashby", board: "Rox-Data-Corp" }, { id: "greenhouse:broken", name: "Broken", ats: "greenhouse", board: "broken" }, { id: "ashby:paused", name: "Paused", ats: "ashby", board: "paused", paused: true }]);
 const nowIso = new Date().toISOString();
 await repo.saveItem({ id: "app1", kind: "application", company: "Hex", role: "Sales Engineer, Enterprise", stage: "Applied", appliedOn: "2026-11-20", source: "manual", createdAt: nowIso, updatedAt: nowIso, lastEventAt: nowIso });
+
+const originalFetch = globalThis.fetch;
+const testBoard: WatchlistCompany = { id: "ashby:cursor", name: "Cursor", ats: "ashby", board: "cursor" };
+try {
+  globalThis.fetch = async () => new Response(null, { status: 404 });
+  await assert.rejects(fetchBoard(testBoard), { name: "Error", message: /Board unavailable.*Check the saved URL/ });
+  await assert.rejects(fetchBoard(testBoard), BoardUnavailable);
+  globalThis.fetch = async () => Response.json({ error: "Unexpected response" });
+  await assert.rejects(fetchBoard(testBoard), /unexpected response/);
+  globalThis.fetch = async () => Response.json({ jobs: [] });
+  assert.deepEqual(await fetchBoard(testBoard), []);
+} finally {
+  globalThis.fetch = originalFetch;
+}
 
 let boardCalls = 0;
 const fetchers1: import("../lib/admin/job-scan").Fetchers = {
@@ -172,6 +189,7 @@ const jobs1 = await scan.listJobs();
 
 ok("scan: filters, de-duplicates, records already-applied, reports failures", () => {
   assert.ok(r1.scanned);
+  assert.ok(!r1.report!.sources.some((source) => source.name === "Paused"));
   assert.deepEqual(jobs1.map((j) => j.key).sort(), ["ashby:1", "ashby:4", "hn:9"]);
   assert.equal(r1.report!.newMatches, 2);
   assert.equal(jobs1.find((j) => j.key === "hn:9")!.status, "applied");

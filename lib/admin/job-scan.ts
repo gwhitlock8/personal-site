@@ -118,7 +118,7 @@ export async function scanJobs(now = new Date(), fetchers: Fetchers = liveFetche
   };
 
   const batches = [
-    ...(await pool(watchlist, CONCURRENCY, (c) =>
+    ...(await pool(watchlist.filter((c) => !c.paused), CONCURRENCY, (c) =>
       run(c.name, () => fetchers.board(c), { fde: c.fdeIsPresales, scope: (j) => j.watchlistId === c.id }),
     )),
     await run("Hacker News: Who is hiring?", fetchers.hn, { scope: (j) => j.source === "hn" }),

@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/admin/auth";
 import { RateLimited } from "@/lib/admin/ingest";
 import { fitJob, getJob, getWatchlist, jobTick, saveJob, saveWatchlist } from "@/lib/admin/job-scan";
-import { boardUrl, fetchBoard } from "@/lib/admin/job-sources";
+import { BoardUnavailable, boardUrl, fetchBoard } from "@/lib/admin/job-sources";
 import { parseBoardInput, type WatchlistCompany } from "@/lib/admin/jobs";
 import { addEvent, newId, saveItem } from "@/lib/admin/repo";
 import type { Application } from "@/lib/admin/pipeline";
@@ -108,8 +108,9 @@ export async function addCompany(form: FormData) {
   let count = 0;
   try {
     count = (await fetchBoard(company)).length;
-  } catch {
-    redirect(`/admin/watchlist?error=board&tried=${encodeURIComponent(boardUrl(company))}`);
+  } catch (err) {
+    const error = err instanceof BoardUnavailable ? "not-found" : "board";
+    redirect(`/admin/watchlist?error=${error}&tried=${encodeURIComponent(boardUrl(company))}`);
   }
   await saveWatchlist([...list, company]);
   refresh();
@@ -127,6 +128,16 @@ export async function toggleFde(id: string) {
   const list = await getWatchlist();
   const c = list.find((x) => x.id === id);
   if (c) c.fdeIsPresales = !c.fdeIsPresales || undefined;
+  await saveWatchlist(list);
+  refresh();
+}
+
+export async function setCompanyPaused(id: string, paused: boolean) {
+  await requireAdmin();
+  const list = await getWatchlist();
+  const company = list.find((c) => c.id === id);
+  if (!company || Boolean(company.paused) === paused) return;
+  company.paused = paused || undefined;
   await saveWatchlist(list);
   refresh();
 }

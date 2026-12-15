@@ -49,6 +49,7 @@ export type WatchlistCompany = {
   /** Forward Deployed / Applied AI roles here are pre-sales (e.g. LangChain). */
   fdeIsPresales?: boolean;
   addedAt?: string;
+  paused?: boolean;
 };
 
 // ---- Titles ----
@@ -167,13 +168,19 @@ export function parseBoardInput(input: string, ats?: string): Pick<WatchlistComp
   const url = raw.match(/^(?:https?:\/\/)?([^/\s]+)\/([^/?#\s]+)/i);
   if (url && /\./.test(url[1])) {
     const host = url[1].toLowerCase();
-    const board = decodeURIComponent(url[2]);
-    if (/(^|\.)ashbyhq\.com$/.test(host)) return { ats: "ashby", board };
-    if (/(^|\.)greenhouse\.io$/.test(host)) return { ats: "greenhouse", board };
-    if (/(^|\.)lever\.co$/.test(host)) return { ats: "lever", board };
+    let board: string;
+    try {
+      board = decodeURIComponent(url[2]);
+    } catch {
+      return null;
+    }
+    if (!/^[A-Za-z0-9_-][A-Za-z0-9._-]*$/.test(board)) return null;
+    if (host === "jobs.ashbyhq.com") return { ats: "ashby", board };
+    if (host === "job-boards.greenhouse.io" || host === "boards.greenhouse.io") return { ats: "greenhouse", board };
+    if (host === "jobs.lever.co") return { ats: "lever", board };
     return null;
   }
-  if (!/^[A-Za-z0-9._-]+$/.test(raw)) return null;
+  if (!/^[A-Za-z0-9._-]+$/.test(raw) || raw === "." || raw === "..") return null;
   if (ats === "ashby" || ats === "greenhouse" || ats === "lever") return { ats, board: raw };
   return null;
 }
