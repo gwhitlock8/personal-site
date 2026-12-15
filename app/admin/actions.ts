@@ -8,7 +8,7 @@ import { runFit } from "@/lib/chains";
 import { experienceAsContext, listExperience } from "@/lib/admin/experience";
 import { attemptLogin, clientIp, logout, requireAdmin } from "@/lib/admin/auth";
 import { AdminStoreNotConfigured } from "@/lib/admin/db";
-import { addEvent, deleteItem, getItem, getProposal, linkThread, listProposals, newId, removeProposal, saveItem } from "@/lib/admin/repo";
+import { addEvent, deleteItem, editTimelineNote, getItem, getProposal, linkThread, listProposals, newId, removeProposal, saveItem } from "@/lib/admin/repo";
 import { logEmail, proposeStage } from "@/lib/admin/ingest";
 import { applyStageProposal } from "@/lib/admin/stage-approval";
 import { isStage, type Application, type Opportunity } from "@/lib/admin/pipeline";
@@ -139,6 +139,19 @@ export async function addNote(id: string, form: FormData) {
   if (!note) return;
   await addEvent(item, "note", note);
   done(id);
+}
+
+export async function editNote(id: string, eventId: string, original: string, form: FormData) {
+  await requireAdmin();
+  const note = text(form, "note", 4000);
+  if (!note) redirect(`/admin/items/${id}?noteEdit=empty#timeline`);
+  try {
+    await editTimelineNote(id, eventId, original, note);
+  } catch {
+    redirect(`/admin/items/${id}?noteEdit=conflict#timeline`);
+  }
+  done(id);
+  redirect(`/admin/items/${id}#timeline`);
 }
 
 export async function updateDetails(id: string, form: FormData) {

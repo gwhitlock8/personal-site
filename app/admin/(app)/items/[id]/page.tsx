@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { requireAdmin } from "@/lib/admin/auth";
 import { adminDb } from "@/lib/admin/db";
 import type { Item } from "@/lib/admin/pipeline";
-import { getItem, listEvents, listProposals } from "@/lib/admin/repo";
+import { getItem, isEditableTimelineNote, listEvents, listProposals } from "@/lib/admin/repo";
 import Proposals from "../../Proposals";
 import { getResume } from "@/lib/resume/store";
 import { SavedResumes } from "../../resume/SavedResumes";
@@ -12,6 +12,7 @@ import {
   addNote,
   changeStage,
   declineOpportunity,
+  editNote,
   pursueOpportunity,
   removeItem,
   rerunFit,
@@ -19,7 +20,7 @@ import {
 } from "../../../actions";
 import { button, field, FitCard, FollowUpBadge, formatDate, ghost, label, RESUME_VERSIONS } from "../../ui";
 
-type Props = { params: Promise<{ id: string }> };
+type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ noteEdit?: string }> };
 
 const KIND_LABEL: Record<string, string> = {
   created: "Created",
@@ -29,7 +30,7 @@ const KIND_LABEL: Record<string, string> = {
   "stage-change": "Stage change",
 };
 
-export default async function ItemPage({ params }: Props) {
+export default async function ItemPage({ params, searchParams }: Props) {
   await requireAdmin();
   const { id } = await params;
   const item = await getItem(id);
@@ -47,6 +48,9 @@ export default async function ItemPage({ params }: Props) {
   }
   const sources = await db.zrevAll("merge:sources:" + id);
   const [events, allProposals, tailored] = await Promise.all([listEvents(id), listProposals(), getResume({ kind: "app", id })]);
+  const ownEvents = sources.length ? await listEvents(id, false) : events;
+  const editableNotes = new Set(ownEvents.filter(isEditableTimelineNote).map((event) => event.id));
+  const { noteEdit } = await searchParams;
   const proposals = allProposals.filter((p) => p.itemId === id);
   const f = followUp(item);
   const app = item.kind === "application" ? item : null;
@@ -112,8 +116,13 @@ export default async function ItemPage({ params }: Props) {
           </p>
         )}
 
-        <section className="mt-10">
+        <section id="timeline" className="mt-10 scroll-mt-6">
           <h2 className="font-semibold">Timeline</h2>
+          {noteEdit && (
+            <p role="alert" className="mt-2 text-sm text-red-700">
+              {noteEdit === "empty" ? "Enter a note before saving." : "The note could not be saved. Open it again to retry."}
+            </p>
+          )}
           <form action={addNote.bind(null, id)} className="mt-3 flex gap-2">
             <input name="note" placeholder="Add a note (counts as activity)" className={`${field} mt-0`} />
             <button className={ghost}>Add</button>
@@ -136,6 +145,16 @@ export default async function ItemPage({ params }: Props) {
                     </>
                   )}
                 </p>
+                {editableNotes.has(e.id) && (
+                  <details className="mt-1">
+                    <summary className="w-fit cursor-pointer text-sm font-medium text-cobalt underline underline-offset-2">Edit note</summary>
+                    <form action={editNote.bind(null, id, e.id, e.summary)} className="mt-2 space-y-2">
+                      <label htmlFor={`note-${e.id}`} className="sr-only">Timeline note</label>
+                      <textarea id={`note-${e.id}`} name="note" defaultValue={e.summary} required maxLength={4000} rows={3} className={field} />
+                      <button className={ghost}>Save note</button>
+                    </form>
+                  </details>
+                )}
               </li>
             ))}
           </ol>

@@ -99,3 +99,17 @@ await saveItem({...app,id:"distinct",appliedOn:"2025-08-01"});
 await assert.rejects(call("preview_tracker_merge",{keep:"app",archive:"distinct"}));
 await client.close();
 console.log("Passed synthetic MCP merge, history, privacy, replay, stale approval, and scope tests.");
+
+const commentRepo = await import("../lib/admin/repo");
+const commentItem = fixture("comment-edit");
+await saveItem(commentItem);
+const comment = await addEvent(commentItem, "note", "Interview timne", undefined, new Date(now));
+const historyEvent = await addEvent(commentItem, "created", "Original creation");
+const beforeCommentEdit = await getItem(commentItem.id);
+await commentRepo.editTimelineNote(commentItem.id, comment.id, comment.summary, "Interview time");
+assert.deepEqual(await listEvents(commentItem.id), JSON.parse(JSON.stringify([historyEvent, { ...comment, summary: "Interview time" }])));
+assert.deepEqual(await getItem(commentItem.id), beforeCommentEdit);
+await assert.rejects(() => commentRepo.editTimelineNote(commentItem.id, comment.id, comment.summary, "Stale edit"));
+await assert.rejects(() => commentRepo.editTimelineNote(commentItem.id, historyEvent.id, historyEvent.summary, "Changed history"));
+await assert.rejects(() => commentRepo.editTimelineNote(a.id, comment.id, "Interview time", "Wrong owner"));
+console.log("Passed timeline comment edits, stale submissions, and event ownership checks.");

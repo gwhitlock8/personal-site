@@ -53,9 +53,9 @@ export async function deleteItem(id: string): Promise<void> {
     {kind:"delete",key:eventsKey(id),value:""}])) throw Error("Merged history is retained.");
 }
 
-export async function listEvents(id: string): Promise<EventRecord[]> {
+export async function listEvents(id: string, includeMerged = true): Promise<EventRecord[]> {
   const db = adminDb();
-  const owners = [id,...await db.zrevAll("merge:sources:" + id)];
+  const owners = includeMerged ? [id, ...await db.zrevAll("merge:sources:" + id)] : [id];
   const lists = await Promise.all(owners.map(owner => db.lrange(eventsKey(owner))));
   return lists.flat().map(r => JSON.parse(r) as EventRecord).sort((a,b) => b.at.localeCompare(a.at));
 }
@@ -65,6 +65,30 @@ export async function addEvent(item: Item, kind: EventKind, summary: string, lin
   if (event.at > item.lastEventAt) item.lastEventAt = event.at;
   await writeItem(item,[{kind:"push",key:eventsKey(item.id),value:JSON.stringify(event)}]);
   return event;
+}
+
+export function isEditableTimelineNote(event: EventRecord) {
+  return event.kind === "note" && event.summary !== "Pursued; became an Application" && event.summary !== "Declined";
+}
+
+/** Replace an owned note in place without changing its date or the application record. */
+export async function editTimelineNote(id: string, eventId: string, original: string, summary: string) {
+  const db = adminDb();
+  const key = eventsKey(id);
+  const [record, history] = await Promise.all([db.get(itemKey(id)), db.lrange(key)]);
+  const index = history.findIndex((raw) => (JSON.parse(raw) as EventRecord).id === eventId);
+  const event = index < 0 ? null : JSON.parse(history[index]) as EventRecord;
+  if (!record || !event || !isEditableTimelineNote(event) || event.summary !== original) {
+    throw Error("This note changed or can no longer be edited.");
+  }
+
+  const updated = [...history];
+  updated[index] = JSON.stringify({ ...event, summary });
+  const saved = await db.compareWrite(
+    [active(id), { kind: "get", key: itemKey(id), value: record }, { kind: "list", key, value: history }],
+    [{ kind: "delete", key, value: "" }, ...updated.reverse().map((value): Write => ({ kind: "push", key, value }))],
+  );
+  if (!saved) throw Error("The timeline changed. Reload before editing the note.");
 }
 
 // ---- Email bookkeeping ----
