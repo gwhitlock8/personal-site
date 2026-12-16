@@ -18,9 +18,20 @@ export default async function MergeReview({params}: {params: Promise<{fingerprin
   }
   return <main className="max-w-2xl space-y-4">
     <h1 className="text-2xl font-semibold">Review tracker merge</h1>
-    <p>Keep {state.plan.survivor.company} · {state.plan.survivor.role}. Archive {state.plan.redundant.company} · {state.plan.redundant.role}.</p>
-    <p><Link className="underline" href={"/admin/items/" + encodeURIComponent(state.plan.request.keep)}>Inspect survivor</Link>
-      {" · "}<Link className="underline" href={"/admin/items/" + encodeURIComponent(state.plan.request.archive)}>Inspect redundant record</Link></p>
+    <dl className="space-y-2">
+      <div>
+        <dt className="font-semibold">Keep this record</dt>
+        <dd><Link className="underline" href={"/admin/items/" + encodeURIComponent(state.plan.request.keep)}>
+          {state.plan.survivor.company} · {state.plan.survivor.role} · {state.plan.survivor.kind}
+        </Link></dd>
+      </div>
+      <div>
+        <dt className="font-semibold">Archive as duplicate</dt>
+        <dd><Link className="underline" href={"/admin/items/" + encodeURIComponent(state.plan.request.archive)}>
+          {state.plan.redundant.company} · {state.plan.redundant.role} · {state.plan.redundant.kind}
+        </Link></dd>
+      </div>
+    </dl>
     <p>Status · {state.status}</p>
     <details open><summary>Exact plan and fingerprint</summary><pre className="overflow-auto whitespace-pre-wrap break-all">{JSON.stringify({fingerprint,...state.plan},null,2)}</pre></details>
     {state.status === "pending" && <form action={approve}><button className="rounded border px-4 py-2">Approve this exact merge</button></form>}

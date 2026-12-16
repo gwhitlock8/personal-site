@@ -37,8 +37,8 @@ export function registerMergeTools(server: McpServer) {
     return result({ record: summary(item), relatedId: item.kind === "application" ? item.opportunityId : item.applicationId,
       history, proposals, children, createdAt:item.createdAt, lastEventAt:item.lastEventAt, archiveReceipt: await db.get("merge:archive:" + id) });
   });
-  server.registerTool("preview_tracker_merge", { description: "Create an immutable plan for Admin review. Specify both IDs and explicitly enable cross-type cleanup.", _meta: meta,
-    inputSchema: { keep:id, archive:id, crossType:z.boolean().default(false) } }, async input => result(await previewMerge(input)));
+  server.registerTool("preview_tracker_merge", { description: "Propose which tracker record to keep and which to mark as a duplicate. Creates an exact merge plan for Admin approval. Enable cross-type cleanup only to keep an application and archive its duplicate opportunity.", _meta: meta,
+    inputSchema: { keep:id.describe("ID of the posting record to keep"), archive:id.describe("ID of the duplicate posting record to archive after approval"), crossType:z.boolean().default(false) } }, async input => result(await previewMerge(input)));
   server.registerTool("get_merge_status", { description: "Read the exact merge plan, approval state, or audit receipt.", _meta: meta,
     annotations:read, inputSchema:{ fingerprint } }, async input => result(await mergeStatus(input.fingerprint)));
   server.registerTool("apply_tracker_merge", { description: "Apply an unchanged merge plan approved in Admin.", _meta: meta,

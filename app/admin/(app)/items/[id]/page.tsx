@@ -75,6 +75,9 @@ export default async function ItemPage({ params, searchParams }: Props) {
             </a>
           )}
         </p>
+        <Link href={`/admin/items/${encodeURIComponent(id)}/duplicate`} className={`${ghost} mt-3 inline-block`}>
+          Mark as duplicate
+        </Link>
         {sources.map(source => <Link className="block underline" key={source} href={"/admin/items/" + encodeURIComponent(source)}>Original merged record · {source}</Link>)}
         {f && <FollowUpBadge reason={f.reason} />}
 
